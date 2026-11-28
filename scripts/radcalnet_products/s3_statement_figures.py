@@ -11,7 +11,8 @@ Outputs (``--fig-dir``):
 - ``s3_ratio.png``: (left) median and interquartile range of r per band and platform, with the standard uncertainty of
   the simulation (k = 1, median) around 1, absorption bands open symbols; (right) r against time at 443 and 865 nm;
 - ``s3_ratio.csv`` and ``s3_ratio.tex``: per band and platform N, median r, robust standard deviation, u_sim, Theil-Sen
-  drift (%/yr, 90 % interval; from the year ``--drift-from`` if given), and S3A - S3B (%, 90 % bootstrap interval);
+  drift (%/yr, 90 % interval; deseasonalised by default: least squares with a term per month and linear VZA and SZA
+  terms, or Theil-Sen against time with ``--drift theilsen``; from the year ``--drift-from`` if given), and S3A - S3B (%, 90 % bootstrap interval);
 - ``s3_glint_slopes.csv``: slope of L_sim against L_OLCI per glint-angle class (|dt| < 15 min) at 665, 865, 1020 nm.
 
 Usage:
@@ -53,7 +54,21 @@ def decimal_year(t):
     return t.year + (t.dayofyear - 0.5) / 365.25
 
 
-def table(ds, rng=np.random.default_rng(0), n_boot=2000, drift_from=None):
+def deseasonalised_drift(x, t, vza, sza):
+    '''Drift of x per year by least squares with a term per month and linear VZA and SZA terms (the seasonal sampling
+    and the geometry removed), with its 90 % interval (+/- 1.645 standard errors).'''
+    t = pd.DatetimeIndex(t)
+    yr = np.asarray(decimal_year(t), float)
+    cols = [np.ones(len(x)), yr - yr.mean(), vza - vza.mean(), sza - sza.mean()]
+    cols += [(t.month == m).astype(float) for m in range(2, 13) if (t.month == m).any()]
+    X = np.column_stack(cols)
+    b, *_ = np.linalg.lstsq(X, x, rcond=None)
+    r = x - X @ b
+    se = np.sqrt(r @ r / (len(x) - X.shape[1]) * np.linalg.pinv(X.T @ X)[1, 1])
+    return b[1], b[1] - 1.645 * se, b[1] + 1.645 * se
+
+
+def table(ds, rng=np.random.default_rng(0), n_boot=2000, drift_from=None, drift='deseasonalised'):
     rows = []
     wl = ds.lambda0.median('time').values
     for i, b in enumerate(ds.band.values.astype(str)):
@@ -66,10 +81,14 @@ def table(ds, rng=np.random.default_rng(0), n_boot=2000, drift_from=None):
             r[p] = x[ok]
             row.update({f'N {p}': int(ok.sum()), f'r {p}': np.median(x[ok]), f'rsd {p} %': 100 * rsd(x[ok]),
                         f'u_sim {p} %': 100 * np.nanmedian(ds.u_sim_rel.values[k, i])})
-            yr = decimal_year(ds.time.values[k])
+            yr = np.asarray(decimal_year(ds.time.values[k]), float)
             okd = ok & (yr >= drift_from) if drift_from else ok
             if okd.sum() >= 10:
-                s, _, lo, hi = st.theilslopes(x[okd], yr[okd], 0.90)
+                if drift == 'theilsen':
+                    s, _, lo, hi = st.theilslopes(x[okd], yr[okd], 0.90)
+                else:
+                    s, lo, hi = deseasonalised_drift(x[okd], ds.time.values[k][okd], ds.vza.values[k][okd],
+                                                     ds.sza.values[k][okd])
                 m = np.median(x[ok])
                 row.update({f'drift {p} %/yr': 100 * s / m, f'drift {p} lo': 100 * lo / m, f'drift {p} hi': 100 * hi / m})
         if len(r['S3A']) >= 10 and len(r['S3B']) >= 10:
@@ -162,10 +181,12 @@ def main():
     p.add_argument('--matchup', default=MATCHUP)
     p.add_argument('--fig-dir', required=True)
     p.add_argument('--drift-from', type=int, default=None, help='first year of the drift fit (all years by default)')
+    p.add_argument('--drift', choices=['deseasonalised', 'theilsen'], default='deseasonalised',
+                   help='least squares with month, VZA and SZA terms (default) or Theil-Sen against time only')
     a = p.parse_args()
     os.makedirs(a.fig_dir, exist_ok=True)
     ds = select(xr.open_dataset(a.matchup).load(), a.site)
-    tab = table(ds, drift_from=a.drift_from)
+    tab = table(ds, drift_from=a.drift_from, drift=a.drift)
     tab.round(4).to_csv(os.path.join(a.fig_dir, 's3_ratio.csv'))
     latex(tab, os.path.join(a.fig_dir, 's3_ratio.tex'))
     figure(ds, tab, a.site, os.path.join(a.fig_dir, 's3_ratio.png'))
