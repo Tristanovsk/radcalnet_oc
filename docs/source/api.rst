@@ -108,6 +108,7 @@ Atmosphere
    :nosignatures:
 
    radcalnet_oc.kernel.path_length_transmittance
+   radcalnet_oc.kernel.path_length_transmittance_mixture
 
 Sunglint
 --------

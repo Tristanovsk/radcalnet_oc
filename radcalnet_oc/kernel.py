@@ -55,6 +55,22 @@ def path_length_transmittance(x, s2):
     s2 = np.maximum(s2, S2_MIN)
     return np.exp(-np.log1p(s2 * x) / s2)
 
+
+def path_length_transmittance_mixture(x, eta, s2, f, eta_h, s2_h):
+    r'''
+    Transmittance for a mixture of two Gamma distributions of the absorber optical paths (form ``'ppld2'``):
+    :math:`(1 - f)\, G(\eta\, x, s^2) + f\, G(\eta_h\, x, s_h^2)` with :math:`G` of
+    :py:func:`path_length_transmittance`. The second, heavy-tailed distribution (:math:`s_h^2 \gg 1`) represents
+    the photons scattered above most of the absorber: it keeps the path reflectance of the saturated cores
+    (MSI B10, 1380 and 1880 nm), where a single Gamma distribution decays too fast.
+
+    :param x: absorber optical path along the geometric air mass (:math:`m\, \tau`)
+    :param eta, s2: mean path ratio and relative variance of the first distribution
+    :param f: weight of the second distribution (0-1)
+    :param eta_h, s2_h: mean path ratio and relative variance of the second distribution
+    '''
+    return (1 - f) * path_length_transmittance(eta * x, s2) + f * path_length_transmittance(eta_h * x, s2_h)
+
 class Aerosol:
     '''
     Retrieval of the proportions of the aerosol models from the spectral aerosol optical thickness (AOT).
@@ -331,7 +347,7 @@ class GasCoupling:
         ``h2o_min``, ``h2o_max``, ``tau_max``; ``h2o`` in g cm-2)
     '''
     TERMS = ('atm', 'w', 'Ed')
-    FORMS = ('eta', 'blend', 'ppld')
+    FORMS = ('eta', 'blend', 'ppld', 'ppld2')
     H2O_REF = 2.  # g cm-2
     RESOLUTION = 5.  # cm-1, spectral resolution of the transmittances of the fit (CKD intervals)
 
@@ -351,7 +367,8 @@ class GasCoupling:
                 table = pd.read_csv(f, comment='#')
         # defaults of the tables without H2O term or form (first version)
         defaults = {'form': 'eta', 'c3': 0., 'c4': 0., 'h2o_min': self.H2O_REF, 'h2o_max': self.H2O_REF,
-                    'tau_max': np.inf, 's0': 0., 's1': 0., 's2': 0., 's3': 0.}
+                    'tau_max': np.inf, 's0': 0., 's1': 0., 's2': 0., 's3': 0.,
+                    'f0': -np.inf, 'f1': 0., 'f2': 0., 'f3': 0., 'eh0': 0., 'eh1': 0., 'sh0': 1., 'sh1': 0.}
         for k, v in defaults.items():
             if k not in table:
                 table[k] = v
@@ -416,6 +433,26 @@ class GasCoupling:
         eta = r.c0 + r.c1 * (m - 2) + r.c2 * (aot - 0.1) + r.c3 * lu
         s2 = r.s0 + r.s1 * (m - 2) + r.s2 * (aot - 0.1) + r.s3 * lu
         return eta, np.maximum(s2, S2_MIN)
+
+    def path_length_mixture(self, term, window, air_mass, aot550, h2o=None):
+        r'''
+        Parameters of the two-distribution photon path-length model (form ``'ppld2'``, see
+        :py:func:`path_length_transmittance_mixture`): :math:`\eta` and :math:`s^2` as in :py:meth:`path_length`,
+        the weight :math:`f = 1 / (1 + e^{-l})` with :math:`l` linear in :math:`m - 2`, :math:`\tau_{550} - 0.1` and
+        :math:`\ln(U/2)` (coefficients ``f0``-``f3``), and :math:`\eta_h`, :math:`s_h^2` linear in
+        :math:`\tau_{550} - 0.1` (``eh0``, ``eh1``, ``sh0``, ``sh1``).
+
+        :return: ``(eta, s2, f, eta_h, s2_h)``, broadcast of ``air_mass``, ``aot550`` and ``h2o``
+        '''
+        eta, s2 = self.path_length(term, window, air_mass, aot550, h2o)
+        r = self.row(term, window)
+        m = np.clip(air_mass, r.m_min, r.m_max)
+        aot = np.clip(aot550, r.aot_min, r.aot_max)
+        lu = 0. if h2o is None else np.log(np.clip(h2o, r.h2o_min, r.h2o_max) / self.H2O_REF)
+        f = 1 / (1 + np.exp(-(r.f0 + r.f1 * (m - 2) + r.f2 * (aot - 0.1) + r.f3 * lu)))
+        eta_h = np.maximum(r.eh0 + r.eh1 * (aot - 0.1), 1e-4)
+        s2_h = np.maximum(r.sh0 + r.sh1 * (aot - 0.1), 1e-3)
+        return eta, s2, f, eta_h, s2_h
 
     def eta(self, term, window, air_mass, aot550, h2o=None):
         r'''Ratio :math:`\eta` of the effective to the geometric air mass (form ``'eta'``, see
@@ -639,7 +676,20 @@ class GaseousTransmittance(Gases):
 
         return Tg_tot
 
-    def get_path_length_transmittance(self, air_mass, eta, s2, gases=('h2o',)):
+    def get_optical_path(self, gases=('h2o',)):
+        r'''
+        Absorber optical path :math:`m\, \tau` of the given gases and of the background gases (O2 of the
+        REPTRAN table) along ``air_mass``: :math:`-\ln T_g(m)` without its underflow in the saturated channels.
+
+        :return: optical path at the wavelengths of the gaseous LUT
+        '''
+        self.Tgas_background()
+        ot = self.ot_air
+        for g in gases:
+            ot = ot + self.coef_abs_scat[g] * self.gas_tc[g] * self.gas_lut[g]
+        return self.air_mass * ot
+
+    def get_path_length_transmittance(self, air_mass, eta, s2, gases=('h2o',), mixture=None):
         r'''
         Transmittance of the given gases and of the background gases for the photon path-length model,
         channel by channel: :math:`(1 + s^2 \eta\, \tau)^{-1/s^2}` with :math:`\tau = -\ln T_g(m)` the optical
@@ -650,10 +700,16 @@ class GaseousTransmittance(Gases):
         :param eta: ratio of the mean absorber path to the geometric one
         :param s2: relative variance of the path distribution
         :param gases: variable gases included
+        :param mixture: ``(f, eta_h, s2_h)`` of the second path distribution (form ``'ppld2'``,
+            :py:func:`path_length_transmittance_mixture`); None: single distribution
         :return: transmittance at the wavelengths of the gaseous LUT
         '''
         self.air_mass = air_mass
-        tau = -np.log(self.get_gaseous_transmittance(gases=list(gases), background=True, o2_lbl=False))
+        tau = self.get_optical_path(gases=gases)
+        if mixture is not None:
+            if self.o2_model == 'lbl' and self.o2_lbl.mask.any():
+                raise NotImplementedError('form ppld2 in a window with line-by-line O2')
+            return path_length_transmittance_mixture(tau, eta, s2, *mixture)
         if self.o2_model != 'lbl' or not self.o2_lbl.mask.any():
             return path_length_transmittance(eta * tau, s2)
         lbl = self.o2_lbl
@@ -715,6 +771,10 @@ class GaseousTransmittance(Gases):
             if coupling.form(term, name) == 'ppld':
                 eta, s2 = coupling.path_length(term, name, air_mass, aot550, h2o)
                 Tg_coupled = sub.get_path_length_transmittance(air_mass, eta, s2, gases=self.COUPLED_GASES)
+            elif coupling.form(term, name) == 'ppld2':
+                eta, s2, *mix = coupling.path_length_mixture(term, name, air_mass, aot550, h2o)
+                Tg_coupled = sub.get_path_length_transmittance(air_mass, eta, s2, gases=self.COUPLED_GASES,
+                                                               mixture=mix)
             else:
                 Tg_coupled = coupling.correction(term, name, Tg_coupled_of, air_mass, aot550, h2o)
             parts.append(Tg_other * Tg_coupled)
