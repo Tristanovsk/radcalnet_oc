@@ -339,6 +339,26 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
       Status: Venise removed from VEIT. The 1020 nm drift is reduced to one platform (S3A) and driven by 2018; the
       443 nm drift of about +0.2 %/yr on both platforms remains at 2-2.5 sigma. Next: the S3A 2018 scenes at 1020 nm
       (processing baseline, aerosol inputs), and the deseasonalised drift in the statements.
+      - *S3A 2018 at VEIT (28 November 2026)*: the S3A drift is 2018 only. Without 2018: 1020 nm +0.67 +/- 0.74,
+        865 nm +0.16 +/- 0.48, 443 nm +0.05 +/- 0.09 %/yr (S3B 443 nm +0.20 +/- 0.10 with or without 2018). The
+        2018 scenes (53) are low in all bands together (worst scenes -38 / -26 / -11 % at 1020 / 865 / 443 nm, AOT
+        0.37), in summer and winter, Jan-Apr and May-Dec alike. Ruled out:
+        - processing: all products are the 2024 reprocessing (baseline 004, MAR) up to 2024;
+        - the S3A sensor: in the tandem phase (5 VEIT and 3 GABU pairs within 5 min, June-October 2018) S3A reads
+          +2.4 % above S3B at 1020 nm (+1.4 % at 443 nm) on the same scenes, the simulations agree within 0.3 %; GABU
+          S3A is normal in 2018 (-1.8 %);
+        - the water: the AAOT Rrs(1020) is -1e-5 to +1e-5 sr-1 every year;
+        - the AOT calibration: AAOT and Venise agree in the second half of 2018 (870 nm +0.0005, 1020 nm -0.009,
+          687 pairs); AAOT is +0.015 (+24 %) above Venise at 870 nm in January-June 2018 (169 pairs, instrument 1001),
+          which can explain part of the first half only;
+        - the AOT level alone: 2018 has more turbid scenes (median AOT550 0.164 against 0.116), but at the same AOT
+          the S3A 2018 residual is still 8-14 % lower at 1020 nm (4-9 % at 865 nm) for AOT > 0.08, and a 2018 term
+          after the inputs (AOT, Angstrom, TCWV, chl, wind, glint angle) is -9.8 +/- 3.4 %.
+        In all years the ratio falls with the AOT (1020 nm S3A +4 % at AOT < 0.08 to -8 % above 0.25, S3B -1 to
+        -15 %): the additive NIR excess of task 10 expressed as a ratio, not a new term. S3B has only 14 scenes in
+        2018, so a platform effect cannot be separated from a 2018 VEIT input effect.
+      Status: open, VEIT 2018 only. The statement drift should be quoted from 2019 (S3A 1020 nm +0.49 +/- 0.75,
+      443 nm +0.01 +/- 0.09 %/yr; S3B 443 nm +0.20 +/- 0.10) or with 2018 flagged.
     Next: the S3B spectral responses (the S3A response shifted to the detector lambda0 is used for both
     platforms), an OLCI model gap (task 17; u_model is derived at VZA < 12 deg and the NIR excess grows with the
     VZA), the S3A 2018 scenes at VEIT (1020 nm), and the per-band gains with the uncertainty budget.
