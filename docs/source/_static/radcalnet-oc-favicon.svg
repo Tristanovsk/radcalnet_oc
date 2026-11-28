@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128.0 128.0" width="128" height="128" role="img" aria-label="RadCalNet-OC">
+<title>RadCalNet-OC</title>
+<g>
+  <circle cx="64" cy="64" r="50" fill="#36a9e1"/>
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2.56">
+    <ellipse cx="64" cy="64" rx="21.0" ry="50.0"/>
+    <ellipse cx="64" cy="64" rx="50.0" ry="18.0"/>
+  </g>
+  <ellipse cx="64" cy="64" rx="61.0" ry="25.0" transform="rotate(-28 64 64)"
+           fill="none" stroke="#555555" stroke-width="2.24"/>
+  <g stroke="#555555" stroke-width="3.52" stroke-linecap="round"><line x1="26.0" y1="27.0" x2="94.0" y2="42.0"/><line x1="94.0" y1="42.0" x2="46.0" y2="82.0"/><line x1="46.0" y1="82.0" x2="26.0" y2="27.0"/></g>
+  <g fill="#ffffff" stroke="#555555" stroke-width="3.84"><rect x="17.4" y="18.4" width="17.3" height="17.3" rx="1.5"/><rect x="85.4" y="33.4" width="17.3" height="17.3" rx="1.5"/><rect x="37.4" y="73.4" width="17.3" height="17.3" rx="1.5"/></g>
+</g>
+</svg>
