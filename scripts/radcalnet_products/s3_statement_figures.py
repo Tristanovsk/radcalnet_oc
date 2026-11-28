@@ -11,11 +11,12 @@ Outputs (``--fig-dir``):
 - ``s3_ratio.png``: (left) median and interquartile range of r per band and platform, with the standard uncertainty of
   the simulation (k = 1, median) around 1, absorption bands open symbols; (right) r against time at 443 and 865 nm;
 - ``s3_ratio.csv`` and ``s3_ratio.tex``: per band and platform N, median r, robust standard deviation, u_sim, Theil-Sen
-  drift (%/yr, 90 % interval), and S3A - S3B (%, 90 % bootstrap interval);
+  drift (%/yr, 90 % interval; from the year ``--drift-from`` if given), and S3A - S3B (%, 90 % bootstrap interval);
 - ``s3_glint_slopes.csv``: slope of L_sim against L_OLCI per glint-angle class (|dt| < 15 min) at 665, 865, 1020 nm.
 
 Usage:
     python s3_statement_figures.py --site CORO --fig-dir <document>/media/v1.3
+    python s3_statement_figures.py --site VEIT --fig-dir <document>/media/v1.3 --drift-from 2019   # VEIT: S3A 2018 low (ROADMAP 31)
 '''
 import argparse
 import os
@@ -52,7 +53,7 @@ def decimal_year(t):
     return t.year + (t.dayofyear - 0.5) / 365.25
 
 
-def table(ds, rng=np.random.default_rng(0), n_boot=2000):
+def table(ds, rng=np.random.default_rng(0), n_boot=2000, drift_from=None):
     rows = []
     wl = ds.lambda0.median('time').values
     for i, b in enumerate(ds.band.values.astype(str)):
@@ -65,9 +66,10 @@ def table(ds, rng=np.random.default_rng(0), n_boot=2000):
             r[p] = x[ok]
             row.update({f'N {p}': int(ok.sum()), f'r {p}': np.median(x[ok]), f'rsd {p} %': 100 * rsd(x[ok]),
                         f'u_sim {p} %': 100 * np.nanmedian(ds.u_sim_rel.values[k, i])})
-            if ok.sum() >= 10:
-                yr = decimal_year(ds.time.values[k][ok])
-                s, _, lo, hi = st.theilslopes(x[ok], yr, 0.90)
+            yr = decimal_year(ds.time.values[k])
+            okd = ok & (yr >= drift_from) if drift_from else ok
+            if okd.sum() >= 10:
+                s, _, lo, hi = st.theilslopes(x[okd], yr[okd], 0.90)
                 m = np.median(x[ok])
                 row.update({f'drift {p} %/yr': 100 * s / m, f'drift {p} lo': 100 * lo / m, f'drift {p} hi': 100 * hi / m})
         if len(r['S3A']) >= 10 and len(r['S3B']) >= 10:
@@ -159,10 +161,11 @@ def main():
     p.add_argument('--site', required=True, choices=['VEIT', 'GABU', 'CORO'])
     p.add_argument('--matchup', default=MATCHUP)
     p.add_argument('--fig-dir', required=True)
+    p.add_argument('--drift-from', type=int, default=None, help='first year of the drift fit (all years by default)')
     a = p.parse_args()
     os.makedirs(a.fig_dir, exist_ok=True)
     ds = select(xr.open_dataset(a.matchup).load(), a.site)
-    tab = table(ds)
+    tab = table(ds, drift_from=a.drift_from)
     tab.round(4).to_csv(os.path.join(a.fig_dir, 's3_ratio.csv'))
     latex(tab, os.path.join(a.fig_dir, 's3_ratio.tex'))
     figure(ds, tab, a.site, os.path.join(a.fig_dir, 's3_ratio.png'))
