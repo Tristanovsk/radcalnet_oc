@@ -61,9 +61,9 @@ about 0.3 point.
   keeps the coupling and the pressure scaling on its study branch `feature/abs_scat_coupling` (3.2.0.dev0).
 
 **Suggested order (27 November 2026):** 27 and the Sentinel-3 full run and tutorial rerun of 31 are done.
-14 (end-to-end B10 with the v5 cores done, half of the observed floor; then the Rayleigh above the water vapour, also a candidate for
-the aerosol-independent part of the NIR excess), 30 (GABU-U); then the next steps of 10 (OSOAA with the AERONET
-aerosols of AAOT, inversions at GABU and CORO) and the open points of 31 (S3B spectral responses, VEIT drift); then 9
+14 (B10: the path-length model cannot represent the saturated core, 0.19 of SOS-ABS; next an explicit term for the scattering above the absorber),
+30 (GABU-U); then the next steps of 10 (OSOAA with the AERONET
+aerosols of AAOT, inversions at GABU and CORO) and the open points of 31 (S3B spectral responses, S3A 2018 at VEIT; the VEIT monitoring with AAOT only is done); then 9
 with 8 alongside, 24 and 26; then 15, 17 and 28.
 
 ## Tier 1: quick wins (hours to a day each)
@@ -293,11 +293,55 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
       (task 26). Oa19 and Oa20 are absorbed like the surface signal.
     - *Drift* (Theil-Sen, 90 % interval): none at CORO and GABU (|drift| < 0.6 %/yr, intervals include 0). At VEIT,
       S3A drifts by +0.1 %/yr at 443 nm, +0.3 at 665 nm, +0.7 at 865 nm and +1.4 at 1020 nm (all significant), and
-      S3B by +0.15 %/yr at 443 nm. Seen at one site only and growing with the wavelength, so likely a change at VEIT
-      (inputs, NIR term) rather than a sensor drift: to be checked.
+      S3B by +0.15 %/yr at 443 nm. *Checked (27 November 2026)*, VEIT, scenes without high or near-specular glint:
+      - 865 nm: mostly sampling. 2017 has no July-September scene (46 % January-March), when the NIR excess is
+        smallest, and 2017-2018 give the lowest ratios (+4.7 and +8.2 %, against +10 to +17 % from 2019). With month
+        terms the S3A drift falls from +0.68 +/- 0.31 to +0.45 +/- 0.31 %/yr (+0.44 with the VZA, SZA, scattering
+        angle and tau865 / (mu_s mu_v) as well); from 2019 it is +0.26 [-0.22, +0.76] %/yr. Not significant.
+      - 1020 nm: a drift remains, +1.1 +/- 0.5 %/yr for S3A after the month and geometry terms, +1.3 [+0.5, +2.2]
+        (S3A) and +1.4 [+0.3, +2.6] %/yr (S3B) from 2019, about 0.1e-3 of reflectance per year. It is seen on both
+        platforms but not at CORO or GABU, so it is not a sensor drift.
+      - 443 nm: +0.1 +/- 0.06 (S3A) and +0.19 +/- 0.09 %/yr (S3B), +0.22 [+0.09, +0.36] %/yr for S3B from 2019; about
+        0 at CORO and GABU. Small, VEIT only.
+      - Not the tower: the box with and without the centre pixel gives the same drift (difference < 0.03 %/yr). Not
+        the AERONET-OC inputs: no trend of the AOT(550) or the Angstrom exponent at VEIT (S3A: -0.001 +/- 0.002/yr,
+        -0.008 +/- 0.009/yr), level 2.0 throughout. The OLCI and simulated reflectances have no significant trend on
+        their own (Oa21 S3A +0.07 +/- 0.17 and -0.06 +/- 0.13e-3/yr): the 1020 nm drift is a small difference of the
+        two, within the noise of each.
+      - *AERONET-OC stations (27 November 2026)*: the VEIT simulations merge two SeaPRISMs of the tower, `Venise`
+        (alone until 2017-10, legacy instruments 62, 76, 176, 178, 236, 703) and `AAOT` (from 2017-10, instruments 1001
+        and 1011 alternating about yearly; alone from 2023-03). The 1020 nm residual (month and geometry removed)
+        depends on the mix: S3A -5.5 % with Venise only, -2.4 % with both, -0.3 % with AAOT only (S3B -8.1, -4.2,
+        -2.3 %). Concurrent measurements (2470 pairs within 10 min, 2017-10 to 2023-03) agree within 1-2.5 % in AOT
+        and 1-2 % in Rrs at 440-667 nm, but the Venise Rrs is higher in the near infrared: 9.0e-5 against 4.9e-5 sr-1
+        at 870 nm and 2.4e-5 against 0.1e-5 sr-1 at 1020 nm (median), up to 1e-4 in 2018 and 7e-4 at 1020 nm in 2023.
+        The reconstruction fits these bands, so the Venise records raise the simulated Oa21 (pi Rrs T of 1e-4 is
+        about 0.3e-3, 2.5 % of the TOA signal). The shift from Venise to AAOT over the archive makes the apparent
+        drift. With the AAOT-only matchups no band drifts: 443 nm +0.05 +/- 0.10 (S3A) and +0.07 +/- 0.13 %/yr (S3B),
+        865 nm +0.30 +/- 0.50 and -0.57 +/- 0.68, 1020 nm +0.80 +/- 0.73 and -0.48 +/- 0.96 %/yr. The AAOT
+        instruments 1001 and 1011 differ by about 0.2-0.75 % at 443 nm (S3A, S3B), within the noise.
+      Status: the VEIT drift is explained by the sampling (865 nm) and the change of AERONET-OC station (1020 and
+      443 nm). Next: use AAOT only for VEIT where both stations exist (and drop the Venise bands at 870 and 1020 nm
+      from the reconstruction before 2017-10), rerun the VEIT OLCI monitoring, and report the drift deseasonalised in
+      the statements. The Sentinel-2 matchups and the RadCalNet products of VEIT use AAOT only and are not affected.
+      - *Rerun with AAOT only (28 November 2026)*: VEIT simulated from the AAOT station only (level 2.0; notebook cell
+        4, the simulation cache now keyed on the stations), 764 matchups 2017-10 to 2025-07, 384 S3A and 294 S3B
+        without high or near-specular glint (was 435 and 302). The median ratios hardly change (443 nm 1.030 / 1.009,
+        865 nm 1.125 / 1.105, 1020 nm 1.328 / 1.291). The 1020 nm residual of the scenes when both stations existed is
+        still -2.5 % (S3A; S3B -4.5 %) against -0.8 % (-2.9 %) when only AAOT did, with the same AAOT inputs: the
+        Venise records explained the Venise-only years (2016-2017), not that step, which is a period effect (S3A yearly
+        residual -10.5 % in 2018, -1 to +4 % from 2020; year-to-year scatter about +/-4 %, RSD 17 %). Drift with month
+        and geometry terms (veit_station_mix.py drift): 1020 nm S3A +1.52 +/- 0.57, S3B +0.22 +/- 0.71 %/yr; 865 nm
+        +0.71 +/- 0.38 and -0.11 +/- 0.49; 443 nm +0.17 +/- 0.07 and +0.20 +/- 0.09 %/yr. The AAOT instruments 1001
+        and 1011 agree at 1020 nm (S3A -1.1 and -1.2 %). The plain Theil-Sen drift of the monitoring csv and of the
+        VEIT-U table is larger (S3A 443 nm +0.18, 1020 nm +1.56 %/yr) because it keeps the seasonal sampling.
+        VEIT-U v1.3 S3 figures, table and numbers of section 4 regenerated (local, not pushed to Overleaf).
+      Status: Venise removed from VEIT. The 1020 nm drift is reduced to one platform (S3A) and driven by 2018; the
+      443 nm drift of about +0.2 %/yr on both platforms remains at 2-2.5 sigma. Next: the S3A 2018 scenes at 1020 nm
+      (processing baseline, aerosol inputs), and the deseasonalised drift in the statements.
     Next: the S3B spectral responses (the S3A response shifted to the detector lambda0 is used for both
     platforms), an OLCI model gap (task 17; u_model is derived at VZA < 12 deg and the NIR excess grows with the
-    VZA), the VEIT drift, and the per-band gains with the uncertainty budget.
+    VZA), the S3A 2018 scenes at VEIT (1020 nm), and the per-band gains with the uncertainty budget.
 
 ## Tier 3: substantial (weeks)
 
@@ -333,6 +377,28 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
     integration of the saturated core, H2O absorption table of the package against SOS-ABS, wetter atmospheres than
     the table check) or in the missing Rayleigh above the water vapour itself. Next: B10 of the package against
     SOS-ABS at the matchup water vapour (2-3 g cm-2), then the Rayleigh-above term.
+    *SOS-ABS at the matchup water vapour (28 November 2026; corrects the two entries above).* The B10 values of
+    SOS-ABS in `fullrange_v5.py` were wrong beyond 0.5 g cm-2: in `coupling.effective` the direct glint removed
+    from the absorbing path, G Tg_dir(m), is interpolated in log space, and Tg_dir = 0 in the saturated cores of the
+    v5 set gave nan in R0_abs and Tatm for 60 % of its samples (85 of 88 wavelengths; v2, the set of the package
+    table, 0 %; v3 0.05 %, 2 wavelengths). The band integral filled them with 0. Fixed (glint term 0 where Tg_dir =
+    0). Corrected SOS-ABS B10 of dark water, median over the geometries: 1.43 / 1.00 / 0.87e-3 at 0.5 / 2 / 4 g cm-2
+    (AOT 0.05), 2.33 / 1.47 / 1.16e-3 (AOT 0.15), against 0.92 / 0.12 / 0.07e-3 and 2.02 / 0.28 / 0.14e-3 for the
+    PPLD v3 + v5 model: the model is 0.19 of SOS-ABS overall (not 0.92). The fitted table does not change (same
+    coefficients, byte-identical file): the fit works on the effective air mass, which has no value where
+    Tg_dir = 0, so the saturated cores never entered it, with or without the bug. *Gas profiles*
+    (`b10_profiles.py`, SOS-ABS, six standard profiles, 1-3 g cm-2, MSI B10 response of the L1C, sza 40 deg,
+    vza < 12 deg): mid-latitude summer 0.69e-3 at 2 g cm-2 (AOT 0.05), 0.94e-3 (AOT 0.15); the profiles stay within
+    about +/-10 % (subarctic winter 0.61, tropical 0.75e-3). *L1C*: the floor is real signal (B10 quantised at 1e-4,
+    pixels down to 1-3 DN but almost never there, no dependence on the processing baseline 04.00-05.12 or the
+    year; 5th percentile 0.47-0.50e-3 above 25 kg m-2 over all the 325 scenes). Status: SOS-ABS (0.7-0.9e-3 at the
+    matchup AOT and water vapour) is at or above the L1C (0.50e-3), the package is at 0.26e-3. The shortfall is the
+    form of the photon path-length model, which cannot represent the scattering above a saturated absorber, not the
+    profile or a missing physical term. The single-scattering Rayleigh-above estimate (0.55e-3) is not a reference
+    either; the clear-scene selection of `check_fullrange_s2.py` (excess over it < 1e-4) is circular. Next: an
+    explicit term for the path reflectance above the absorber in the saturated windows (Tatm floor from SOS-ABS,
+    function of the AOT, water vapour and geometry), validated against SOS-ABS, then the L1C; the remaining
+    SOS-ABS - L1C difference (about 1.5x) points to the aerosol vertical profile (scale height 2 km in the sets).
 15. **Bidirectional Rrs.** Adapt the normalised AERONET-OC Rrs to the viewing and solar geometry of the
     satellite (f/Q tables, or the invRrs reconstruction at the satellite geometry instead of nadir); possibly
     part of the -3 to -4 % at 443 nm. Use the per-band viewing angles of MSI.
