@@ -26,6 +26,10 @@ Result (28-29 November 2026, MSI B10 of dark water, median over the geometries, 
 1.16; AOT 0.4 4.10 / 2.14 / 1.59 against 3.83 / 2.02 / 1.53 (single distribution refitted on the same samples:
 0.71 at 2 g cm-2, AOT 0.05; table v5: 0.12). Channel rms of T_atm 0.037 / 0.043 in the wings (table v5: 0.045).
 
+End to end (check_fullrange_s2.py --table gas_coupling_ppld_full_v6.csv, 29 November 2026): B10 0.38e-3 for the
+28 scenes without cirrus against 0.50e-3 L1C (v5 0.26, v3 0.20), 0.42 against 0.70e-3 for all 57; correlation 0.60
+(v5 0.74); other bands unchanged (2190 nm +0.02e-3).
+
 Writes gas_coupling_ppld_full_v6.csv: table v5 with the 'atm' rows of H2O-1380 and H2O-1880 in form ppld2
 (radcalnet_oc >= the form 'ppld2' of kernel.GasCoupling); check end to end with
 ``python check_fullrange_s2.py --table gas_coupling_ppld_full_v6.csv``.

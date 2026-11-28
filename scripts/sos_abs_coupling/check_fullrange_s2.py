@@ -24,7 +24,8 @@ gas_coupling_ppld_full_v5.csv (windows H2O-1380 and H2O-1880 refitted on v3 + v5
 fullrange_v5.py).
 
 Results (VEIT L2.0, 30 matchups without cirrus, median B10): v3 0.20e-3, v5 0.26e-3, L1C 0.50e-3, single-scattering
-Rayleigh above the water vapour 0.55e-3 (20 November and 27 November 2026); the other bands are unchanged.
+Rayleigh above the water vapour 0.55e-3 (20 November and 27 November 2026); v6 (two path distributions in the
+saturated cores, core_term.py) 0.38e-3, correlation 0.60 (29 November 2026); the other bands are unchanged.
 
 Usage: python check_fullrange_s2.py [--n N] [--n-jobs 4] [--table csv] [--out csv]
 '''

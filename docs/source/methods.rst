@@ -478,6 +478,9 @@ transmittance written by SOS-ABS is 0 in the cores. MSI B10 of dark water is the
 AOT 0.05-0.15 and 7 % at AOT 0.4 (0.5-4 g cm\ :sup:`-2`), with a channel error of :math:`T_{atm}` in the band
 wings no larger than for the single distribution. The form is used in the candidate full-range table
 ``scripts/sos_abs_coupling/gas_coupling_ppld_full_v6.csv``; the package table (684-990 nm) is unchanged.
+End to end on the Sentinel-2 matchups at AAOT (``check_fullrange_s2.py``), B10 is 0.38 × 10\ :sup:`-3` for
+the scenes without cirrus, against 0.50 observed (0.26 with the single distribution fitted on v3 + v5, 0 with
+the package table), the other bands being unchanged.
 
 When only the altitude :math:`z` (in m) of a site is known, the pressure is estimated from
 the sea-level pressure :math:`P_{sl}` with the barometric formula
