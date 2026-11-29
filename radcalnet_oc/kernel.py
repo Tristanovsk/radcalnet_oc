@@ -60,16 +60,19 @@ def path_length_transmittance_mixture(x, eta, s2, f, eta_h, s2_h):
     r'''
     Transmittance for a mixture of two Gamma distributions of the absorber optical paths (form ``'ppld2'``):
     :math:`(1 - f)\, G(\eta\, x, s^2) + f\, G(\eta_h\, x, s_h^2)` with :math:`G` of
-    :py:func:`path_length_transmittance`. The second, heavy-tailed distribution (:math:`s_h^2 \gg 1`) represents
+    :py:func:`~radcalnet_oc.kernel.path_length_transmittance`. The second, heavy-tailed distribution (:math:`s_h^2 \gg 1`) represents
     the photons scattered above most of the absorber: it keeps the path reflectance of the saturated cores
     (MSI B10, 1380 and 1880 nm), where a single Gamma distribution decays too fast.
 
     :param x: absorber optical path along the geometric air mass (:math:`m\, \tau`)
-    :param eta, s2: mean path ratio and relative variance of the first distribution
+    :param eta: mean path ratio of the first distribution
+    :param s2: relative variance of the first distribution
     :param f: weight of the second distribution (0-1)
-    :param eta_h, s2_h: mean path ratio and relative variance of the second distribution
+    :param eta_h: mean path ratio of the second distribution
+    :param s2_h: relative variance of the second distribution
     '''
     return (1 - f) * path_length_transmittance(eta * x, s2) + f * path_length_transmittance(eta_h * x, s2_h)
+
 
 class Aerosol:
     '''
