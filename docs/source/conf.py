@@ -88,14 +88,16 @@ html_theme_options = {
     'navigation_with_keys': True,
     'show_toc_level': 2,
     'logo': {
-        'image_light': '_static/radcalnet-oc-logo.png',
-        'image_dark': '_static/radcalnet-oc-logo-dark.png',
+        'image_light': '_static/radcalnet-oc-logo.svg',
+        'image_dark': '_static/radcalnet-oc-logo-dark.svg',
+        'alt_text': 'radcalnet_oc - home',
     },
 }
 
 html_title = ''
-html_logo = '_static/radcalnet-oc-logo.png'
-html_favicon = '_static/radcalnet-oc-favicon.png'
+# vector logos and favicon (docs/logo/make_logos.py); the PNG files are kept for the README
+html_logo = '_static/radcalnet-oc-logo.svg'
+html_favicon = '_static/radcalnet-oc-favicon.svg'
 
 html_static_path = ['_static']
 html_css_files = ['custom.css']

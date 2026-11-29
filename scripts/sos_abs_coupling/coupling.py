@@ -167,7 +167,10 @@ def effective(lut):
     # absorbing case by the direct transmittance of the Sun-surface-sensor path
     G = direct_glint(lut["noabs"])
     dec["noabs"]["R0_glint"] = G
-    dec["abs"]["R0_glint"] = G * tg_of_m(tg, geo.m)
+    # Tg_dir = 0 in the saturated cores (set v5): the log interpolation of tg_of_m gives nan there, while the
+    # direct glint is fully absorbed (0); without this, R0_abs and Tatm were nan in the cores at 2 and 4 g cm-2
+    tg_m = tg_of_m(tg, geo.m)
+    dec["abs"]["R0_glint"] = G * tg_m.where(np.isfinite(tg_m), 0.)
     for k in ("abs", "noabs"):
         dec[k]["R0_total"] = dec[k]["R0"]
         dec[k]["R0"] = dec[k]["R0_total"] - dec[k]["R0_glint"]

@@ -8,7 +8,7 @@ import xarray as xr
 from radcalnet_oc import Aerosol, GaseousTransmittance, GasCoupling, Misc, Radiometry
 from radcalnet_oc.config import LUT_FILE_BACKUP
 from radcalnet_oc.kernel import (AEROSOL_MODELS, O2_MODELS, O2LineByLine, GAS_COUPLING_PPLD_FILE,
-                                 path_length_transmittance)
+                                 path_length_transmittance, path_length_transmittance_mixture)
 from radcalnet_oc.lut import LUT
 
 
@@ -229,6 +229,57 @@ def test_path_length_transmittance():
     np.testing.assert_allclose(t, 1 / (1 + x))
     # a broader path distribution transmits more for the same mean path (Jensen)
     assert (path_length_transmittance(x[1:], 2.) > np.exp(-x[1:])).all()
+
+
+def test_path_length_transmittance_mixture():
+    x = np.array([0., 0.1, 1., 10., 1e3, 1e5])
+    single = path_length_transmittance(0.7 * x, 2.)
+    np.testing.assert_allclose(path_length_transmittance_mixture(x, 0.7, 2., 0., 0.03, 4.), single)
+    np.testing.assert_allclose(path_length_transmittance_mixture(x, 0.7, 2., 1., 0.03, 4.),
+                               path_length_transmittance(0.03 * x, 4.))
+    t = path_length_transmittance_mixture(x, 0.7, 2., 0.2, 0.03, 4.)
+    assert t[0] == pytest.approx(1.) and (np.diff(t) < 0).all()
+    # heavy tail: the second distribution keeps the transmittance of the saturated paths
+    assert (t[-2:] > 3 * single[-2:]).all()
+
+
+def test_optical_path(gas_lut):
+    """m tau of the path-length model: -ln Tg where Tg is representable, finite in the saturated channels."""
+    gas = GaseousTransmittance(gas_lut.sel(wl=slice(1300, 1450)), o2_model='reptran')
+    m = xr.DataArray([2., 6.], coords={'vza': [0, 1]}, dims='vza')
+    gas.air_mass = m
+    gas.gas_tc = dict(gas.gas_tc, h2o=60.)   # 6 g cm-2, kg m-2
+    tg = gas.get_gaseous_transmittance(gases=['h2o'], background=True, o2_lbl=False)
+    x = gas.get_optical_path(gases=['h2o'])
+    tg, x = xr.broadcast(tg, x)
+    assert np.isfinite(x).all() and (x >= 0).all()
+    ok = tg > 1e-250
+    np.testing.assert_allclose(np.exp(-x).where(ok, 0.), tg.where(ok, 0.), rtol=1e-9, atol=1e-300)
+
+
+def test_coupled_transmittance_ppld2(gas_lut):
+    """Form ppld2: the single-distribution form when f = 0, more path transmittance in the saturated cores."""
+    base = pd.read_csv(GAS_COUPLING_PPLD_FILE, comment='#')
+    base = base[base.window == base.window.iloc[0]]
+    row = base[base.term == 'atm'].iloc[0].copy()
+    row['window'], row['wl_min'], row['wl_max'] = 'H2O-1380', 1280., 1568.
+    rows = {k: row.copy() for k in ('ppld', 'ppld2', 'ppld2_f0')}
+    rows['ppld2']['form'] = rows['ppld2_f0']['form'] = 'ppld2'
+    for k, v in dict(f0=-1.3, f1=-0.1, f2=-7., f3=0., eh0=0.02, eh1=0.01, sh0=4., sh1=0.).items():
+        rows['ppld2'][k] = v
+    rows['ppld2_f0']['f0'] = -50.
+    gas = GaseousTransmittance(gas_lut, o2_model='reptran')
+    m = xr.DataArray([2.5, 3.5], coords={'vza': [0, 1]}, dims='vza')
+    gas.air_mass = m
+    tg = gas.get_gaseous_transmittance()
+    t = {k: gas.get_coupled_transmittance(m, 'atm', 0.1, GasCoupling(pd.DataFrame([r])))
+         for k, r in rows.items()}
+    np.testing.assert_allclose(t['ppld2_f0'], t['ppld'], rtol=1e-12, atol=1e-15)
+    core = (tg < 1e-6) & (tg.wl > 1350) & (tg.wl < 1400)
+    assert bool(core.any())
+    a, b = (t[k].broadcast_like(tg).where(core) for k in ('ppld2', 'ppld'))
+    assert np.isfinite(t['ppld2']).all() and float((a > b).sum()) == float(core.sum())
+    assert float(a.min()) > 1e-3
 
 
 def test_gas_coupling_path_length_table():

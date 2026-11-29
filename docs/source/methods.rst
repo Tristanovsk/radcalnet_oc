@@ -450,6 +450,38 @@ resolution of the fit is needed, and a single form serves all the windows (path 
 :math:`\eta \approx 0.45`-:math:`0.65`, :math:`s^2 \approx 0.7`-:math:`2.3`; water-leaving term and irradiance:
 :math:`\eta \approx 1.02`-:math:`1.05`, :math:`s^2 \approx 0`-:math:`0.1`).
 
+The optical path :math:`\tau` of a channel is computed from the optical thicknesses
+(:py:meth:`~radcalnet_oc.kernel.GaseousTransmittance.get_optical_path`), not as :math:`-\ln T_g(m)`, which
+underflows in the saturated channels.
+
+Saturated water-vapour cores (form ``'ppld2'``)
+"""""""""""""""""""""""""""""""""""""""""""""""
+
+In the cores of the 1380 and 1880 nm bands (MSI B10, OLI B9), the path reflectance is the light scattered above
+most of the water vapour, and a single Gamma distribution decays too fast: MSI B10 of dark water is 0.12 against
+1.00 × 10\ :sup:`-3` for SOS-ABS (2 g cm\ :sup:`-2`, AOT 0.05). The form ``'ppld2'`` of the table adds a second,
+heavy-tailed path distribution (:py:func:`~radcalnet_oc.kernel.path_length_transmittance_mixture`,
+:py:meth:`~radcalnet_oc.kernel.GasCoupling.path_length_mixture`):
+
+.. math::
+   :label: tg_ppld2
+
+   T = (1 - f) \left(1 + s^2 \eta \tau\right)^{-1/s^2} + f \left(1 + s_h^2 \eta_h \tau\right)^{-1/s_h^2},
+
+with :math:`\eta`, :math:`s^2` as in Eq. :eq:`tg_ppld`, :math:`f = 1/(1 + e^{-l})`, :math:`l` linear in
+:math:`m - 2`, :math:`\tau_{550} - 0.1` and :math:`\ln(U/2)` (columns ``f0``-``f3``), and :math:`\eta_h`,
+:math:`s_h^2` linear in :math:`\tau_{550} - 0.1` (``eh0``, ``eh1``, ``sh0``, ``sh1``). For a Rayleigh source above an
+exponential absorber the transmittance falls as :math:`\tau^{-H_w/H_R}` at large :math:`\tau`, hence a large
+:math:`s_h^2`. The fit (``scripts/sos_abs_coupling/core_term.py``) uses the exact CKD terms of the simulations
+(:math:`a_i`, :math:`\tau_i` from the CKD tables of SOS-ABS and the profile of the simulations), because the direct
+transmittance written by SOS-ABS is 0 in the cores. MSI B10 of dark water is then within 4 % of SOS-ABS at
+AOT 0.05-0.15 and 7 % at AOT 0.4 (0.5-4 g cm\ :sup:`-2`), with a channel error of :math:`T_{atm}` in the band
+wings no larger than for the single distribution. The form is used in the candidate full-range table
+``scripts/sos_abs_coupling/gas_coupling_ppld_full_v6.csv``; the package table (684-990 nm) is unchanged.
+End to end on the Sentinel-2 matchups at AAOT (``check_fullrange_s2.py``), B10 is 0.38 × 10\ :sup:`-3` for
+the scenes without cirrus, against 0.50 observed (0.26 with the single distribution fitted on v3 + v5, 0 with
+the package table), the other bands being unchanged.
+
 When only the altitude :math:`z` (in m) of a site is known, the pressure is estimated from
 the sea-level pressure :math:`P_{sl}` with the barometric formula
 

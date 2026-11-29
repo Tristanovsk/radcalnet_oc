@@ -60,9 +60,11 @@ about 0.3 point.
   hGRS 2.1.0 has the solar spectrum as a setting of its L1 drivers (tsis by default, thuillier2003 available); GRS
   keeps the coupling and the pressure scaling on its study branch `feature/abs_scat_coupling` (3.2.0.dev0).
 
-**Suggested order (22 November 2026):** 27 (invRrs provenance, now urgent), 31 (Sentinel-3 run and tutorial rerun),
-14 (v5 cores, then the Rayleigh above the water vapour), 30 (GABU-U); then 9 with 8 alongside, the open points of 10,
-24 and 26; then 15, 17 and 28.
+**Suggested order (27 November 2026):** 27 and the Sentinel-3 full run and tutorial rerun of 31 are done.
+14 (B10: the path-length model cannot represent the saturated core, 0.19 of SOS-ABS; next an explicit term for the scattering above the absorber),
+30 (GABU-U); then the next steps of 10 (OSOAA with the AERONET
+aerosols of AAOT, inversions at GABU and CORO) and the open points of 31 (S3B spectral responses, S3A 2018 at VEIT; the VEIT monitoring with AAOT only is done); then 9
+with 8 alongside, 24 and 26; then 15, 17 and 28.
 
 ## Tier 1: quick wins (hours to a day each)
 
@@ -159,6 +161,32 @@ about 0.3 point.
       u_glint (is the glint uncertainty large enough at 35-55 deg?), test the ERA5 or CAMS wind and the wind
       variability within the hour (tasks 7, 29), and repeat per glint-angle bin on the Sentinel-3 OLCI matchups
       (Oa17-Oa21, more scenes at CORO); in the statements, show the regression per glint-angle class.
+    - *Near-infrared term, OLCI and MSI together (27 November 2026, `scripts/aerosol_phase`)*: the same additive
+      excess is seen by both sensors at 865 nm: +1.6 to +2.4e-3 for OLCI (three sites, S3A and S3B; slope 1.02,
+      intercept 1.9e-3) and +1.6 to +1.9e-3 for MSI (VEIT, CORO, ROI, heavy-tailed glint). It is nearly flat from 709
+      to 885 nm. The two sensors are calibrated independently, so it is a model or input term. It comes from below or
+      inside the water vapour: in-band / continuum, it is attenuated like the simulated signal (OLCI 940 nm 0.52
+      against 0.45, 900 nm 0.82 against 0.78; MSI B9 0.56 against 0.38). This rules out a sensor offset, stray light
+      or high cirrus as the main term. In OLCI it is not glint: it is largest beyond 70 deg of glint angle and for the
+      scenes without glint flag. It grows with the AOT and the viewing zenith angle, decreases with the sun zenith
+      angle (about 0 in winter, 2.7e-3 in summer), and has a backscatter signature: dR = c0 + dP(theta)
+      tau865 / (4 mu_s mu_v) gives the same dP curve for both sensors, from about -0.04 at 90-130 deg to +0.03 at
+      150-170 deg, also at a fixed sun zenith angle. *AERONET almucantar phase functions at AAOT* (4670 V3
+      retrievals 2018-2026, Level 1.5 with the Level 2 flag; mixture refitted per retrieval, 95 % WASO_rh0): omega*P
+      at 865 nm is 12-22 % above the OPAC mixture, +0.03 at 90-150 deg and +0.05 at 160-170 deg. No OPAC component
+      closes it: humid WASO and the coarse models have less backscatter than WASO_rh0. The single-scattering
+      prediction with the same-day difference explains about half of the VEIT excess: OLCI 1.3 of 2.4e-3 (slope
+      0.59 +/- 0.08), MSI 0.9 of 2.3e-3 (slope 0.80 +/- 0.19). A control with the same tau / (mu_s mu_v) scaling but
+      no angular shape has no skill (R2 0.003 against 0.05-0.075). About 1e-3 remains where the prediction is zero,
+      partly above the water vapour (missing Rayleigh above the vapour, cirrus). Caveats: the almucantar measures up
+      to 2 sza only (median 124 deg at AAOT), so the backscatter part is the extrapolation of the retrieval (over the
+      measured range the difference falls to +0.02 at 90-120 deg and about 0 at 150-160 deg); the AERONET single
+      scattering albedo is unreliable at low AOD (about 2 of the 13 %). Not related to the HYPERNETS irradiance deficit
+      of aqua3cs (5-9 % below the simulation, multiplicative, growing with the sun zenith angle, while the direct beam
+      of radcalnet_oc matches Beer-Lambert with the AERONET AOT within 0.15 % at 865 nm). Next: OSOAA runs of a few
+      VEIT matchups with the AERONET size distribution and refractive index instead of OPAC; the principal-plane or
+      hybrid scans for the backscatter; inversions at GABU and CORO; an aerosol model with AERONET-like backscatter
+      (narrower fine mode) in the LUT, if confirmed.
 11. **Aerosol retrieval by default** when the spectral AOT is available (`kernel.Aerosol` is used only when
     called explicitly). *Deprioritised:* task 10 found no gain from the mixture in the NIR-SWIR; keep it for the
     consistency with the AOT spectrum, and revisit with the aerosol term of the uncertainty budget (task 17).
@@ -248,10 +276,92 @@ about 0.3 point.
 31. **Sentinel-3 OLCI Cal/Val monitoring** (`notebook/sentinel3/sentinel3_radcalnet_oc_toa_calval_monitoring.ipynb`):
     ratio OLCI / simulation per band, site and platform at VEIT, GABU and CORO with the 1.2 model, the uncertainty
     budget and the glint flags. Quick run (VEIT, summer 2020): OLCI 1-2.5 % above the simulation in the blue,
-    within u_sim; S3A - S3B +1.2 to +1.9 % (not significant); O2-A (Oa13) and Oa14 still too shallow. Next: the
-    full 2016-2026 run (in progress), drift and S3A - S3B over the archive, the S3B spectral responses (S3A shape
-    shifted today), an OLCI model gap (task 17), and the rerun of the Sentinel-3 tutorial (outputs still those of
-    1.1).
+    within u_sim; S3A - S3B +1.2 to +1.9 % (not significant); O2-A (Oa13) and Oa14 still too shallow.
+    *Full run done (22 November 2026)*: 2027 matchups from April 2016 to August 2026 (VEIT 830, CORO 624, GABU 573),
+    1735 without high or near-specular glint (`/data/radcalnet/matchups/sentinel3/v1.2.0`). Statement figures and
+    tables (`scripts/radcalnet_products/s3_statement_figures.py`) are in VEIT-U and CORO-U (media v1.3). Tutorial
+    rerun with 1.2.0 (27 November 2026). Findings:
+    - *Visible*: OLCI is above the simulation by +1 to +3 % at 400-560 nm, within u_sim (1.1-4.2 %).
+    - *S3A - S3B*: significant over the archive, +1.2 to +2.5 % in the visible (90 % bootstrap interval excludes 0;
+      Oa03 +2.2 % at VEIT, +2.1 % at CORO), smaller and not significant beyond 750 nm. This is a sensor term, and it
+      is consistent between the sites.
+    - *Near infrared*: an additive excess of +1.6 to +2.4e-3 at 865 nm (ratio +10 to +13 % at Oa17, +26 to +33 % at
+      Oa21), the same as MSI. It grows with the viewing zenith angle, the AOT and toward backscattering, and is not
+      glint (task 10, `scripts/aerosol_phase`). Oa21 has a larger excess than Oa17 (3.0-3.8e-3), probably specific
+      to OLCI.
+    - *Absorption bands*: Oa13 is 5-8 % below the simulation (OLCI deeper than simulated), beyond the NIR excess
+      (task 26). Oa19 and Oa20 are absorbed like the surface signal.
+    - *Drift* (Theil-Sen, 90 % interval): none at CORO and GABU (|drift| < 0.6 %/yr, intervals include 0). At VEIT,
+      S3A drifts by +0.1 %/yr at 443 nm, +0.3 at 665 nm, +0.7 at 865 nm and +1.4 at 1020 nm (all significant), and
+      S3B by +0.15 %/yr at 443 nm. *Checked (27 November 2026)*, VEIT, scenes without high or near-specular glint:
+      - 865 nm: mostly sampling. 2017 has no July-September scene (46 % January-March), when the NIR excess is
+        smallest, and 2017-2018 give the lowest ratios (+4.7 and +8.2 %, against +10 to +17 % from 2019). With month
+        terms the S3A drift falls from +0.68 +/- 0.31 to +0.45 +/- 0.31 %/yr (+0.44 with the VZA, SZA, scattering
+        angle and tau865 / (mu_s mu_v) as well); from 2019 it is +0.26 [-0.22, +0.76] %/yr. Not significant.
+      - 1020 nm: a drift remains, +1.1 +/- 0.5 %/yr for S3A after the month and geometry terms, +1.3 [+0.5, +2.2]
+        (S3A) and +1.4 [+0.3, +2.6] %/yr (S3B) from 2019, about 0.1e-3 of reflectance per year. It is seen on both
+        platforms but not at CORO or GABU, so it is not a sensor drift.
+      - 443 nm: +0.1 +/- 0.06 (S3A) and +0.19 +/- 0.09 %/yr (S3B), +0.22 [+0.09, +0.36] %/yr for S3B from 2019; about
+        0 at CORO and GABU. Small, VEIT only.
+      - Not the tower: the box with and without the centre pixel gives the same drift (difference < 0.03 %/yr). Not
+        the AERONET-OC inputs: no trend of the AOT(550) or the Angstrom exponent at VEIT (S3A: -0.001 +/- 0.002/yr,
+        -0.008 +/- 0.009/yr), level 2.0 throughout. The OLCI and simulated reflectances have no significant trend on
+        their own (Oa21 S3A +0.07 +/- 0.17 and -0.06 +/- 0.13e-3/yr): the 1020 nm drift is a small difference of the
+        two, within the noise of each.
+      - *AERONET-OC stations (27 November 2026)*: the VEIT simulations merge two SeaPRISMs of the tower, `Venise`
+        (alone until 2017-10, legacy instruments 62, 76, 176, 178, 236, 703) and `AAOT` (from 2017-10, instruments 1001
+        and 1011 alternating about yearly; alone from 2023-03). The 1020 nm residual (month and geometry removed)
+        depends on the mix: S3A -5.5 % with Venise only, -2.4 % with both, -0.3 % with AAOT only (S3B -8.1, -4.2,
+        -2.3 %). Concurrent measurements (2470 pairs within 10 min, 2017-10 to 2023-03) agree within 1-2.5 % in AOT
+        and 1-2 % in Rrs at 440-667 nm, but the Venise Rrs is higher in the near infrared: 9.0e-5 against 4.9e-5 sr-1
+        at 870 nm and 2.4e-5 against 0.1e-5 sr-1 at 1020 nm (median), up to 1e-4 in 2018 and 7e-4 at 1020 nm in 2023.
+        The reconstruction fits these bands, so the Venise records raise the simulated Oa21 (pi Rrs T of 1e-4 is
+        about 0.3e-3, 2.5 % of the TOA signal). The shift from Venise to AAOT over the archive makes the apparent
+        drift. With the AAOT-only matchups no band drifts: 443 nm +0.05 +/- 0.10 (S3A) and +0.07 +/- 0.13 %/yr (S3B),
+        865 nm +0.30 +/- 0.50 and -0.57 +/- 0.68, 1020 nm +0.80 +/- 0.73 and -0.48 +/- 0.96 %/yr. The AAOT
+        instruments 1001 and 1011 differ by about 0.2-0.75 % at 443 nm (S3A, S3B), within the noise.
+      Status: the VEIT drift is explained by the sampling (865 nm) and the change of AERONET-OC station (1020 and
+      443 nm). Next: use AAOT only for VEIT where both stations exist (and drop the Venise bands at 870 and 1020 nm
+      from the reconstruction before 2017-10), rerun the VEIT OLCI monitoring, and report the drift deseasonalised in
+      the statements. The Sentinel-2 matchups and the RadCalNet products of VEIT use AAOT only and are not affected.
+      - *Rerun with AAOT only (28 November 2026)*: VEIT simulated from the AAOT station only (level 2.0; notebook cell
+        4, the simulation cache now keyed on the stations), 764 matchups 2017-10 to 2025-07, 384 S3A and 294 S3B
+        without high or near-specular glint (was 435 and 302). The median ratios hardly change (443 nm 1.030 / 1.009,
+        865 nm 1.125 / 1.105, 1020 nm 1.328 / 1.291). The 1020 nm residual of the scenes when both stations existed is
+        still -2.5 % (S3A; S3B -4.5 %) against -0.8 % (-2.9 %) when only AAOT did, with the same AAOT inputs: the
+        Venise records explained the Venise-only years (2016-2017), not that step, which is a period effect (S3A yearly
+        residual -10.5 % in 2018, -1 to +4 % from 2020; year-to-year scatter about +/-4 %, RSD 17 %). Drift with month
+        and geometry terms (veit_station_mix.py drift): 1020 nm S3A +1.52 +/- 0.57, S3B +0.22 +/- 0.71 %/yr; 865 nm
+        +0.71 +/- 0.38 and -0.11 +/- 0.49; 443 nm +0.17 +/- 0.07 and +0.20 +/- 0.09 %/yr. The AAOT instruments 1001
+        and 1011 agree at 1020 nm (S3A -1.1 and -1.2 %). The plain Theil-Sen drift of the monitoring csv and of the
+        VEIT-U table is larger (S3A 443 nm +0.18, 1020 nm +1.56 %/yr) because it keeps the seasonal sampling.
+        VEIT-U v1.3 S3 figures, table and numbers of section 4 regenerated (local, not pushed to Overleaf).
+      Status: Venise removed from VEIT. The 1020 nm drift is reduced to one platform (S3A) and driven by 2018; the
+      443 nm drift of about +0.2 %/yr on both platforms remains at 2-2.5 sigma. Next: the S3A 2018 scenes at 1020 nm
+      (processing baseline, aerosol inputs), and the deseasonalised drift in the statements.
+      - *S3A 2018 at VEIT (28 November 2026)*: the S3A drift is 2018 only. Without 2018: 1020 nm +0.67 +/- 0.74,
+        865 nm +0.16 +/- 0.48, 443 nm +0.05 +/- 0.09 %/yr (S3B 443 nm +0.20 +/- 0.10 with or without 2018). The
+        2018 scenes (53) are low in all bands together (worst scenes -38 / -26 / -11 % at 1020 / 865 / 443 nm, AOT
+        0.37), in summer and winter, Jan-Apr and May-Dec alike. Ruled out:
+        - processing: all products are the 2024 reprocessing (baseline 004, MAR) up to 2024;
+        - the S3A sensor: in the tandem phase (5 VEIT and 3 GABU pairs within 5 min, June-October 2018) S3A reads
+          +2.4 % above S3B at 1020 nm (+1.4 % at 443 nm) on the same scenes, the simulations agree within 0.3 %; GABU
+          S3A is normal in 2018 (-1.8 %);
+        - the water: the AAOT Rrs(1020) is -1e-5 to +1e-5 sr-1 every year;
+        - the AOT calibration: AAOT and Venise agree in the second half of 2018 (870 nm +0.0005, 1020 nm -0.009,
+          687 pairs); AAOT is +0.015 (+24 %) above Venise at 870 nm in January-June 2018 (169 pairs, instrument 1001),
+          which can explain part of the first half only;
+        - the AOT level alone: 2018 has more turbid scenes (median AOT550 0.164 against 0.116), but at the same AOT
+          the S3A 2018 residual is still 8-14 % lower at 1020 nm (4-9 % at 865 nm) for AOT > 0.08, and a 2018 term
+          after the inputs (AOT, Angstrom, TCWV, chl, wind, glint angle) is -9.8 +/- 3.4 %.
+        In all years the ratio falls with the AOT (1020 nm S3A +4 % at AOT < 0.08 to -8 % above 0.25, S3B -1 to
+        -15 %): the additive NIR excess of task 10 expressed as a ratio, not a new term. S3B has only 14 scenes in
+        2018, so a platform effect cannot be separated from a 2018 VEIT input effect.
+      Status: open, VEIT 2018 only. The statement drift should be quoted from 2019 (S3A 1020 nm +0.49 +/- 0.75,
+      443 nm +0.01 +/- 0.09 %/yr; S3B 443 nm +0.20 +/- 0.10) or with 2018 flagged.
+    Next: the S3B spectral responses (the S3A response shifted to the detector lambda0 is used for both
+    platforms), an OLCI model gap (task 17; u_model is derived at VZA < 12 deg and the NIR excess grows with the
+    VZA), the S3A 2018 scenes at VEIT (1020 nm), and the per-band gains with the uncertainty budget.
 
 ## Tier 3: substantial (weeks)
 
@@ -276,6 +386,39 @@ about 0.3 point.
     1.16e-3 (SOS) against 0.92e-3 at AOT 0.05 and 0.5 g cm-2. Next: rerun `check_fullrange_s2.py` with this table
     (the end-to-end B10 was 0.20e-3 with the v3 fit, against 0.50e-3 observed: the gap is larger than the 15 % of
     the fit, so look at the band integration and the H2O table of the package in the cores).
+    *End-to-end check with the v5 table (27 November 2026, `check_fullrange_s2.py --table
+    gas_coupling_ppld_full_v5.csv`, same 59 VEIT L2.0 matchups as the v3 run; outputs in
+    `/data/radcalnet/studies/fullrange_check`)*: B10 without cirrus (N 30) is 0.26e-3 with v5 against 0.20e-3 with
+    v3 (median, +29 %), 0.50e-3 observed and 0.55e-3 for the single-scattering Rayleigh above the water vapour; the
+    correlation with the L1C stays 0.74. The v5 simulation reaches 0.51 of the observation (0.60 below 15 kg m-2 of
+    water vapour, 0.49 above), against 0.92 of SOS-ABS in the table check of `fullrange_v5.py` (dark water, AOT 0.05,
+    0.5 g cm-2). The other bands do not change (B11 by 1e-6). The refit of the cores is not the limiting term: the
+    end-to-end B10 is still half of the observation, so the gap is in the chain between the table and the band (band
+    integration of the saturated core, H2O absorption table of the package against SOS-ABS, wetter atmospheres than
+    the table check) or in the missing Rayleigh above the water vapour itself. Next: B10 of the package against
+    SOS-ABS at the matchup water vapour (2-3 g cm-2), then the Rayleigh-above term.
+    *SOS-ABS at the matchup water vapour (28 November 2026; corrects the two entries above).* The B10 values of
+    SOS-ABS in `fullrange_v5.py` were wrong beyond 0.5 g cm-2: in `coupling.effective` the direct glint removed
+    from the absorbing path, G Tg_dir(m), is interpolated in log space, and Tg_dir = 0 in the saturated cores of the
+    v5 set gave nan in R0_abs and Tatm for 60 % of its samples (85 of 88 wavelengths; v2, the set of the package
+    table, 0 %; v3 0.05 %, 2 wavelengths). The band integral filled them with 0. Fixed (glint term 0 where Tg_dir =
+    0). Corrected SOS-ABS B10 of dark water, median over the geometries: 1.43 / 1.00 / 0.87e-3 at 0.5 / 2 / 4 g cm-2
+    (AOT 0.05), 2.33 / 1.47 / 1.16e-3 (AOT 0.15), against 0.92 / 0.12 / 0.07e-3 and 2.02 / 0.28 / 0.14e-3 for the
+    PPLD v3 + v5 model: the model is 0.19 of SOS-ABS overall (not 0.92). The fitted table does not change (same
+    coefficients, byte-identical file): the fit works on the effective air mass, which has no value where
+    Tg_dir = 0, so the saturated cores never entered it, with or without the bug. *Gas profiles*
+    (`b10_profiles.py`, SOS-ABS, six standard profiles, 1-3 g cm-2, MSI B10 response of the L1C, sza 40 deg,
+    vza < 12 deg): mid-latitude summer 0.69e-3 at 2 g cm-2 (AOT 0.05), 0.94e-3 (AOT 0.15); the profiles stay within
+    about +/-10 % (subarctic winter 0.61, tropical 0.75e-3). *L1C*: the floor is real signal (B10 quantised at 1e-4,
+    pixels down to 1-3 DN but almost never there, no dependence on the processing baseline 04.00-05.12 or the
+    year; 5th percentile 0.47-0.50e-3 above 25 kg m-2 over all the 325 scenes). Status: SOS-ABS (0.7-0.9e-3 at the
+    matchup AOT and water vapour) is at or above the L1C (0.50e-3), the package is at 0.26e-3. The shortfall is the
+    form of the photon path-length model, which cannot represent the scattering above a saturated absorber, not the
+    profile or a missing physical term. The single-scattering Rayleigh-above estimate (0.55e-3) is not a reference
+    either; the clear-scene selection of `check_fullrange_s2.py` (excess over it < 1e-4) is circular. Next: an
+    explicit term for the path reflectance above the absorber in the saturated windows (Tatm floor from SOS-ABS,
+    function of the AOT, water vapour and geometry), validated against SOS-ABS, then the L1C; the remaining
+    SOS-ABS - L1C difference (about 1.5x) points to the aerosol vertical profile (scale height 2 km in the sets).
 15. **Bidirectional Rrs.** Adapt the normalised AERONET-OC Rrs to the viewing and solar geometry of the
     satellite (f/Q tables, or the invRrs reconstruction at the satellite geometry instead of nadir); possibly
     part of the -3 to -4 % at 443 nm. Use the per-band viewing angles of MSI.
