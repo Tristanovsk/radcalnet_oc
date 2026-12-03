@@ -362,6 +362,20 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
     Next: the S3B spectral responses (the S3A response shifted to the detector lambda0 is used for both
     platforms), an OLCI model gap (task 17; u_model is derived at VZA < 12 deg and the NIR excess grows with the
     VZA), the S3A 2018 scenes at VEIT (1020 nm), and the per-band gains with the uncertainty budget.
+32. **Rrs reconstruction error at 620 nm.** Leave-one-band-out test of the invRrs reconstruction (tutorial
+    `radcalnet_oc_invrrs_reconstruction`, invRrs 1.6.0.dev0, default settings, 3 December 2026): the 620 nm band,
+    predicted from the other bands, is overestimated by 15 % at AAOT (April 2025, 196 spectra; median 3.7e-4 sr-1)
+    and 27 % at Galata (July 2023, 170 spectra; 2.9e-4 sr-1), positive in nearly all spectra; it is already +6 %
+    (AAOT) and +15 % (Galata) when fitted. The model shape between the green maximum and the chlorophyll
+    absorption at 667 nm is too high. Same test: 560 nm -10 % at AAOT, 443 nm -7 % at Galata, 779 and 865 nm +27 to
+    +50 % at AAOT (2-5e-5 sr-1, already in the unweighted fit). At TOA, 3e-4 sr-1 is 0.8-0.9e-3 in reflectance
+    (pi Rrs times the transmittance), 1-2 % at 620 nm; it falls in OLCI Oa6-Oa7 (560-620 nm) and between MSI B3
+    and B4, whereas the uncertainty budget (task 17) takes 5 % of Rrs at all wavelengths.
+    Next: find the term of the model that makes the excess (phytoplankton absorption of Ciotti S_f = 0.3 near
+    600-640 nm, slope of the dissolved and detrital absorption, sediment n_i shape; weighting `sigma`); check it on
+    hyperspectral Rrs (HYPERNETS at VEIT, task 18) and on other sites and seasons; look for a 620 nm signature in
+    the OLCI Oa7 ratios (task 31); add a band-dependent reconstruction term to the uncertainty budget (task 17)
+    from the leave-one-band-out errors; report it to invRrs if the model shape is the cause.
 
 ## Tier 3: substantial (weeks)
 
