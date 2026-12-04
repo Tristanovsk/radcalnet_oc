@@ -65,7 +65,7 @@ the six site documents (30) are done.
 14 (B10: the path-length model cannot represent the saturated core, 0.19 of SOS-ABS; next an explicit term for the scattering above the absorber),
 then the next steps of 10 (OSOAA with the AERONET
 aerosols of AAOT, inversions at GABU and CORO) and the open points of 31 (S3B spectral responses, S3A 2018 at VEIT; the VEIT monitoring with AAOT only is done); then 9
-with 8 alongside, 24 and 26; then 15, 17 and 28.
+with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next radiative transfer model (Tier 4).
 
 ## Tier 1: quick wins (hours to a day each)
 
@@ -140,8 +140,9 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
       +0.13 to +0.20e-3, residual -2.5e-3 at AAOT L2.0, -1.8e-3 for AOT < 0.08, task 25); anisotropic statistics with the ERA5
       wind direction; refit of the glint statistics with the ERA5 wind instead of the platform wind (task 7)
       before changing the defaults of `Sunglint`; thin cirrus in the simulation or as a screening term;
-    - open: screening (box size 600 m half-size vs 150-300 m, SWIR and cirrus thresholds, homogeneity) and
-      adjacency (distance to the coast, Section-7, Galata).
+    - open: screening (box size 600 m half-size vs 150-300 m, SWIR and cirrus thresholds, homogeneity). Adjacency:
+      moved to task 33; the land term is not the common NIR excess (same excess at the three sites, 13-29 km from
+      the coast) but is bounded only to a few 1e-4 at VEIT.
     - *Regression slope below 1 (22 November 2026, `scripts/s2_toa_matchup/slope_analysis.py`)*: the slope of the
       simulation against MSI is 0.65-0.71 at 865 nm and 0.27-0.52 at 1610-2190 nm (VEIT, CORO, ROI, sunglint-flag
       selections). With MSI on the x axis, 1 - slope = cov(MSI - sim, MSI) / var(MSI): a term missing from the
@@ -475,6 +476,12 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
 
 ## Tier 4: research and long term
 
+**Next radiative transfer model.** The next rebuild of the TOA LUT should gather in one set of simulations the
+changes that each need new radiative transfer runs: viewing angles beyond 48.9 deg and vector RT (13, 21),
+line-by-line H2O (19), denser spectral nodes (20), an aerosol model with AERONET-like backscatter if task 10
+confirms it, the explicit term above the absorber in the saturated windows (14), and the environment functions of
+the adjacency effect (33), computed with the same atmospheres.
+
 19. **H2O absorption table.** REPTRAN absorbs one third less than the CKD of SOS-ABS at 1380 nm and 25-40 %
     more at 720, 900, 1880 and 2150 nm, more than the coupling residual: line-by-line H2O in the strong bands,
     following `scripts/make_o2_lbl_lut.py` for O2.
@@ -488,6 +495,58 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
     flags, RadCalNet-like hyperspectral TOA product per site and day; Sentinel-3/OLCI, Landsat-8/9,
     PACE/OCI and hyperspectral missions (EnMAP, PRISMA, FLEX). *Started*: daily products of a site
     (`make_products.py`), Sentinel-3 OLCI monitoring (task 31).
+33. **Adjacency (environment) effect in the next radiative transfer model.** The LUT (OSOAA, plane-parallel)
+    assumes an infinite uniform sea. Land, or water brighter than the target, within the reach of the atmospheric
+    point-spread function adds, in the 6S form (Tanre et al. 1981; Vermote et al., 6S),
+    dR_env = T(theta_s) [t_dR(theta_v) (<rho>_R - rho_t) + t_dA(theta_v) (<rho>_A - rho_t)] / (1 - S <rho>),
+    where <rho>_R and <rho>_A are the surroundings weighted by the molecular and aerosol environment functions and
+    rho_t the uniform sea of the LUT. It is neither in the simulation nor in the products; `residual_budget.py`
+    takes half of a 6S upper bound.
+    *State (4 December 2026):*
+    - *6S estimate* (`sixs_terms.py`: 6S functions for a nadir view, reach about 12.5 km for the molecules and
+      3.7 km for the aerosols; Natural Earth 10 m land): land weights W_R 0.089 / 0.044 / 0.016 and W_P 1e-3 /
+      2e-4 / 0 at VEIT / GABU / CORO (coast at 13 / 23 / 29 km), hence 0.23 / 0.10 / 0.04e-3 at 865 nm for land at
+      0.30. The aerosol term vanishes beyond 10 km and the molecular term scales as lambda^-4, so the effect falls
+      off steeply in the SWIR.
+    - *The reach of the aerosol term decides the answer.* With exponential kernels of 12.5 km (25 km) instead of
+      3.7 km, AOT(865) about 0.06 and land at 0.40, the term becomes 2.3 (5.1) / 1.1 (3.0) / 0.4 (1.5)e-3 at VEIT /
+      GABU / CORO, as large as the NIR excess of task 10. The 6S function holds for a nadir view and one aerosol
+      profile. Elevated layers (Saharan dust at 3-5 km), off-nadir views (OLCI up to 55 deg), multiple scattering
+      and the forward peak of coarse particles all lengthen it (Santer and Schmechtig 2000, Appl. Opt.; Bulgarelli
+      et al. 2014, Appl. Opt., and Bulgarelli and Zibordi 2018, RSE, on adjacency effects at mid-latitude coastal
+      sites including AAOT: compare with their values).
+    - *The matchups bound it.* The OLCI excess at 865 nm (Oa17, S3A / S3B) is the same at the three sites: VEIT
+      2.3 / 1.7, GABU 2.0 / 1.6, CORO 2.4 / 2.1e-3; at VZA 30-40 deg 2.4 / 2.1 / 2.3e-3. A land term of any of the
+      reaches above falls by a factor of 3-6 from VEIT to CORO. Views from the land side (sensor west of the
+      target, relative azimuth < 90 deg) do not read higher: they are lower at all three sites (VEIT -1.0, GABU -1.8,
+      CORO -0.7e-3), which is consistent with the backscatter signature and the season (winter, low AOT) rather
+      than with land. The step of the excess from 665 to 709 nm (+0.5 to +0.7e-3 in OLCI at all sites, +1.0e-3 in MSI
+      at VEIT and +0.8e-3 at CORO) looks like a red edge but is also the same at the three sites. It is therefore
+      more likely in the water reflectance reconstructed between the AERONET-OC bands at 667 and 779 nm (task 32)
+      than in vegetation. Unless another site-dependent term compensates, the land term at VEIT is at most about
+      0.3-0.5e-3 at 865 nm. It is not the main part of the excess, but it is larger than the cirrus term (0.2e-3)
+      and of the order of the 1e-3 that the aerosol backscatter leaves unexplained.
+    *Work for the next model:*
+    1. *Environment functions consistent with the LUT*: backward Monte Carlo with a 3D surface (SMART-G, Ramon et
+       al. 2019, JQSRT, which also couples the ocean; libRadtran MYSTIC as a cross-check), molecules and aerosols
+       separately. Tabulate f(r, azimuth relative to the view) per wavelength node, aerosol model, AOT node,
+       vertical profile (scale heights 1, 2 and 4 km, and an elevated layer), and VZA / VAA node, in radial bins
+       out to 100 km. Check against the 6S functions at nadir and against the primary-scattering approximation of
+       Santer and Schmechtig (2000).
+    2. *Surroundings per site and date*: land reflectance from Sentinel-2 L2A (60 m) or MODIS MCD43A4 (NBAR, 500 m)
+       monthly composites instead of a fixed vegetated value (summer cropland of the Po plain can exceed 0.30 at 865 nm,
+       so 0.30 is not a safe upper bound). The water of the environment comes from Sentinel-2 / OLCI L2 (GRS), for the Po
+       and Danube plumes within the aerosol reach. Use a coastline at least as fine as the Sentinel-2 water mask
+       (the Venice lagoon is water). Take the aerosol profile per site and month from CAMS or CALIPSO.
+    3. *In the chain*: per site and month, precompute <rho>_R and <rho>_A for the kernel shapes, so that the run-time
+       cost is one interpolation. Add dR_env as a variable of the products and a term of the uncertainty budget
+       (task 17, replacing the half bound of `residual_budget.py`), with a flag above a threshold set with the
+       budget.
+    4. *Validation*: the gradient with the distance to the coast over the AERONET-OC sites at 1-30 km (task 9);
+       the season of the land NIR at a fixed geometry; land-side against sea-side lines of sight at large VZA
+       (OLCI); the land fingerprint (red edge at 700-750 nm, soil in the SWIR) in the residuals of hyperspectral
+       matchups (EnMAP, PRISMA, task 26), which also resolve the near field. Compare at AAOT with the published
+       Monte Carlo estimates (Bulgarelli and Zibordi).
 
 ## Done
 
