@@ -1,6 +1,6 @@
 # Roadmap of radcalnet_oc
 
-Status: 22 November 2026. The tasks are ordered from the easiest to the hardest, in four tiers; within a tier,
+Status: 4 December 2026. The tasks are ordered from the easiest to the hardest, in four tiers; within a tier,
 in the suggested order (task numbers are kept stable; new tasks take the next free number). The validation that motivates them is in the report
 [`reports/validation_roadmap_2026-11`](reports/validation_roadmap_2026-11) (Sentinel-2 L1C matchups at four
 AERONET-OC sites, coupling study against SOS-ABS, computing performance).
@@ -60,9 +60,10 @@ about 0.3 point.
   hGRS 2.1.0 has the solar spectrum as a setting of its L1 drivers (tsis by default, thuillier2003 available); GRS
   keeps the coupling and the pressure scaling on its study branch `feature/abs_scat_coupling` (3.2.0.dev0).
 
-**Suggested order (27 November 2026):** 27 and the Sentinel-3 full run and tutorial rerun of 31 are done.
+**Suggested order (4 December 2026):** 27, the Sentinel-3 full run and tutorial rerun of 31, and the delivery of
+the six site documents (30) are done.
 14 (B10: the path-length model cannot represent the saturated core, 0.19 of SOS-ABS; next an explicit term for the scattering above the absorber),
-30 (GABU-U); then the next steps of 10 (OSOAA with the AERONET
+then the next steps of 10 (OSOAA with the AERONET
 aerosols of AAOT, inversions at GABU and CORO) and the open points of 31 (S3B spectral responses, S3A 2018 at VEIT; the VEIT monitoring with AAOT only is done); then 9
 with 8 alongside, 24 and 26; then 15, 17 and 28.
 
@@ -273,6 +274,22 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
     is one constant value per month from April to August 2026 (level 1.5; also runs of constant wind and pressure in
     March 2021, level 2.0): fill or climatology values, which feed the sunglint and its uncertainty in the CORO
     products of these months; flag or replace them (ERA5 wind, task 7) before the next CORO products.
+    *Delivered (4 December 2026)*: the six documents (VEIT, GABU, CORO; Q and U) are harmonised on the layout of
+    VEIT-Q, all at revision 2 (2026/12/04; each log has revision 1 and revision 2), RadCalNet logo on
+    the U title pages, pushed to Overleaf; PDFs named QA4EO-WGCV-RadCalNet-<code>-<Q|U>-v1. Content added:
+    - *GABU-U on 1.2.0*: region of interest at Galata (square of half-size 200 m minus the platform + 100 m,
+      `roi_selection.py`, `s2_toa_matchup.py`), Sentinel-2 matchups rerun with v1.2.0, regression slope (1.01 at
+      665 nm, 0.70 at 865 nm, 0.32 at 1610 nm), uncertainty per sunglint level (median / p90 at 865 nm: 12.3 / 34.9 %
+      all geometries, 9.6 / 21.7 % without high or near-specular, 9.3 / 13.8 % without moderate either).
+    - *Q documents*: Sentinel-2 image and platform location instead of Google Earth (`site_rgb.py`); spatial
+      uniformity (relative IQR at 865 nm, 5-7 % from 200 m to 3 km); products Rrs per site; compact AERONET-OC
+      climatology (`site_climatology.py`: AOT(500) and Angstrom exponent from the valid bands nearest to each
+      wavelength, Galata bands changed in 2018).
+    - *300 m (OLCI) pixels* (`s3_pixel_contamination.py`, Sentinel-2 L1C aggregated over 25 grid offsets): the pixel
+      containing the platform is +0.24 / +0.30 / +0.64e-3 above the far field at 865 nm (VEIT / GABU / CORO, +1.3 /
+      +1.7 / +3.8 %, p90 up to 8 %), but the 3x3 median of the matchups only +0.02 to +0.05e-3 (0.1-0.3 %), and
+      0 without the platform blocks: the 3x3 median is adequate for OLCI.
+    Remaining: update the statements when the products change (tasks 14, 27, 32); the Section-7 wind issue above.
 31. **Sentinel-3 OLCI Cal/Val monitoring** (`notebook/sentinel3/sentinel3_radcalnet_oc_toa_calval_monitoring.ipynb`):
     ratio OLCI / simulation per band, site and platform at VEIT, GABU and CORO with the 1.2 model, the uncertainty
     budget and the glint flags. Quick run (VEIT, summer 2020): OLCI 1-2.5 % above the simulation in the blue,
@@ -479,7 +496,12 @@ Unreleased (after 1.2.0):
 - Model gap in the uncertainty budget (`u_model`, task 17).
 - Direct and diffuse irradiance at the bottom of the atmosphere (`Process.boa_irradiance`).
 - Thuillier (2003) composite solar spectrum (`solar_database='thuillier2003'`).
-- Products and site documents (task 30), Sentinel-3 monitoring notebook (task 31), O2-A studies (task 26).
+- Products and site documents (task 30, delivered at revision 2 on 4 December 2026), Sentinel-3 monitoring
+  notebook (task 31), O2-A studies (task 26).
+- Verification kit of the products (`docs/source/tutorials/data/verification`, `scripts/verification/make_kit.py`,
+  tutorial *End-to-end verification of the RadCalNet-OC products*, `tests/test_verification.py`).
+- Region of interest at Galata, 300 m pixel contamination (`s3_pixel_contamination.py`), climatology with the
+  nearest valid bands (`site_climatology.py`).
 
 Version 1.2.0 (18 November 2026, task 23):
 
