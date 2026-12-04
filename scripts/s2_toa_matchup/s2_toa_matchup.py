@@ -30,7 +30,7 @@ core slope variance ``--glint-s0 + --glint-s1 W`` differs from Cox-Munk). ``--re
 the cached scenes (no new scene), e.g. to switch the glint statistics without rerunning the simulations.
 
 With ``--roi``, the satellite statistics of the gathered file are computed in the recommended region of interest
-of the site (``ROI``: square of half-size 200 m at AAOT/VEIT and 300 m at Section-7/CORO, minus the fixed structure
+of the site (``ROI``: square of half-size 200 m at AAOT/VEIT and Galata/GABU and 300 m at Section-7/CORO, minus the fixed structure
 + 100 m; README step 9), read again from the subsets at the gathering; the cached scenes keep the box of
 ``--half-size`` and the simulations are unchanged. Output suffix ``_roi``.
 
@@ -96,7 +96,8 @@ def s2_inventory(tile, root=S2_ROOT):
 #: ``<ROI_DIR>/<code>_structures.csv``, written by ``roi_selection.py structures <code>``)
 ROI_DIR = '/data/radcalnet/studies/roi_selection'
 ROI = {'AAOT': dict(code='VEIT', half_size=200., buffer=100.),
-       'Section-7_Platform': dict(code='CORO', half_size=300., buffer=100.)}
+       'Section-7_Platform': dict(code='CORO', half_size=300., buffer=100.),
+       'Galata_Platform': dict(code='GABU', half_size=200., buffer=100.)}
 
 
 def roi_settings(site):

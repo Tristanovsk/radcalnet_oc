@@ -16,6 +16,7 @@ Two steps:
 
 Usage: python roi_selection.py extract VEIT
        python roi_selection.py extract CORO
+       python roi_selection.py extract GABU
        python roi_selection.py structures VEIT   # structure pixels for s2_toa_matchup.py --roi
 """
 import glob
@@ -39,7 +40,9 @@ LOCATIONS = os.path.join(HERE, '..', '..', 'radcalnet_oc', 'data', 'aeronet', 'i
 SITES = {'VEIT': {'location': 'Venise', 'name': 'Venise (AAOT, Acqua Alta tower)',
                   'matchups': [('AAOT_lev20', 'cm_iso_mix')]},
          'CORO': {'location': 'Section-7_Platform', 'name': 'Section-7 Platform (Black Sea)',
-                  'matchups': [('Section-7_Platform_lev20', 'cm_iso'), ('Section-7_Platform_lev15', 'cm_iso')]}}
+                  'matchups': [('Section-7_Platform_lev20', 'cm_iso'), ('Section-7_Platform_lev15', 'cm_iso')]},
+         'GABU': {'location': 'Galata_Platform', 'name': 'Galata Platform (Black Sea)',
+                  'matchups': [('Galata_Platform_lev20', 'cm_iso')]}}
 BANDS = [490, 560, 665, 865, 1375, 1610, 2190]
 HALF = 1500.        # half size of the extracted window (m)
 FRAC_KEEP = 0.3     # clear fraction of the window below which a scene is not kept

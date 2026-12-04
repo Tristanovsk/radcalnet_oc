@@ -1,8 +1,9 @@
 '''Atmospheric climatology of an AERONET-OC site for the RadCalNet site questionnaire (e.g.
 QA4EO-WGCV-RadCalNet-CORO-Q), from the AERONET-OC database (``aeronet_oc_db``).
 
-Variables: aerosol optical thickness at 500 nm (``aot500``, log-log interpolation of the AERONET-OC bands),
-Angstrom exponent 440-870 (``ang_440_870``, from the 443 and 865 nm bands of the SeaPRISM), precipitable water
+Variables: aerosol optical thickness at 500 nm (``aot500``, log-log interpolation between the nearest valid
+AERONET-OC bands below and above 500 nm), Angstrom exponent 440-870 (``ang_440_870``, between the valid bands nearest
+to 440 and 870 nm: the bands change with the instrument), precipitable water
 (``pw``, cm), total ozone (``ozone``, DU), surface pressure (``pressure``, hPa) and wind speed (``wind``, m s-1), as
 given in the AERONET-OC files. Runs of identical pressure or wind values lasting more than 2 days (fill values,
 e.g. the monthly constant wind of the level 1.5 data of Section-7_Platform from April 2026) are masked, unless
@@ -56,17 +57,28 @@ LEVEL_COLORS = ['#1f4e79', '#d9822b', '#4a9a5b']
 def load_level(site, level):
     '''Measurements of one level: DataFrame (index: time) of the climatology variables.'''
     ds = aeronet_oc_db.open_site(site, level, legacy_names=True).sortby('wl')
-    aod = ds['Aerosol_Optical_Depth']
+    aod = ds['Aerosol_Optical_Depth'].transpose('time', 'wl').values
     wl = ds.wl.values
-    # AOT at 500 nm: log-log interpolation between the bands bracketing 500 nm
-    i1 = np.searchsorted(wl, 500.) - 1
-    w0, w1 = wl[i1], wl[i1 + 1]
-    a0, a1 = aod.sel(wl=w0).values, aod.sel(wl=w1).values
+    # the bands change with the instrument (e.g. 500 nm before 2018 at Galata_Platform, 490 nm after): per measurement,
+    # AOT at 500 nm by log-log interpolation between the nearest valid bands below and above 500 nm, and Angstrom
+    # exponent between the valid bands nearest to 440 and 870 nm (within 20 nm)
+    valid = np.isfinite(aod) & (aod > 0)
+    rows = np.arange(len(aod))
+    below = np.where(valid & (wl <= 500.), wl, -np.inf).argmax(1)
+    above = np.where(valid & (wl >= 500.), -wl, -np.inf).argmax(1)
+    w0, w1, a0, a1 = wl[below], wl[above], aod[rows, below], aod[rows, above]
+    ok = valid[rows, below] & valid[rows, above] & (w0 <= 500.) & (w1 >= 500.)
+
+    def nearest(target, tol=20.):
+        d = np.where(valid, np.abs(wl - target), np.inf)
+        j = d.argmin(1)
+        return wl[j], np.where(d[rows, j] <= tol, aod[rows, j], np.nan)
+
     with np.errstate(invalid='ignore', divide='ignore'):
-        alpha01 = -np.log(a1 / a0) / np.log(w1 / w0)
-        aot500 = a0 * (500. / w0) ** (-alpha01)
-        a440, a870 = aod.sel(wl=443).values, aod.sel(wl=865).values
-        ang = -np.log(a440 / a870) / np.log(443. / 865.)
+        alpha01 = np.where(w1 > w0, -np.log(a1 / a0) / np.log(w1 / w0), 0.)
+        aot500 = np.where(ok, a0 * (500. / w0) ** (-alpha01), np.nan)
+        (w440, a440), (w870, a870) = nearest(440.), nearest(870.)
+        ang = -np.log(a440 / a870) / np.log(w440 / w870)
     df = pd.DataFrame({'aot500': aot500, 'ang_440_870': ang,
                        'pw': ds['Total_Precipitable_Water(cm)'].values,
                        'ozone': ds['Total_Ozone(Du)'].values,

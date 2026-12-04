@@ -10,9 +10,8 @@ of the path radiance), water (NDWI of B03 and B08 > 0) and land stretched separa
 three bands and a gamma.
 
 The zoom shows the ROI of ``scripts/s2_toa_matchup/s2_toa_matchup.py --roi`` (square of half-size 200 m at VEIT,
-300 m at CORO, minus the fixed structure + 100 m; structure pixels detected on the 20 m L1C bands,
-``/data/radcalnet/studies/roi_selection/<code>_structures.csv``) and the 1.2 km box of the first revisions. GABU
-(Galata) has no structure detection yet: its zoom shows the platform and the 1.2 km box only.
+300 m at CORO, 200 m at GABU, minus the fixed structure + 100 m; structure pixels detected on the 20 m L1C bands,
+``/data/radcalnet/studies/roi_selection/<code>_structures.csv``) and the 1.2 km box of the first revisions.
 
     python site_rgb.py --fig-dir <document>/media/v1.3 VEIT
     python site_rgb.py --preview <dir> CORO      # quick looks of the candidate dates
@@ -46,9 +45,9 @@ SITES = {
                  candidates=['20260307', '20251102', '20260312', '20250920'],
                  places={'Sfântu Gheorghe': (29.594, 44.898), 'Lake Razim': (28.98, 44.83)}),
     # relative orbit 7 covers the whole tile 35TNH (orbit 50: western part only); the eastern edge of the tile is at
-    # about 28.36 E. No fixed-structure detection at Galata yet: zoom without ROI (roi=None)
+    # about 28.36 E
     'GABU': dict(lon=28.19319, lat=43.044624, tile='35TNH', orbit='R007', label='GABU (Galata platform)',
-                 bbox=(27.84, 42.93, 28.34, 43.26), date='20240411', roi=None, zoom=800., scalebar_km=5,
+                 bbox=(27.84, 42.93, 28.34, 43.26), date='20240411', roi=(200., 100.), zoom=800., scalebar_km=5,
                  candidates=['20240411', '20230502'],
                  places={'Varna': (27.915, 43.208), 'Cape Galata': (27.945, 43.165), 'Kamchia mouth': (27.895, 43.03)}),
 }
