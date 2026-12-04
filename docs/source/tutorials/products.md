@@ -16,6 +16,11 @@ AERONET-OC record of the site ({func}`~radcalnet_oc.products.make_products`, com
   one day and its residuals, the retrieved parameters, the correction to a nadir view, the accuracy between the
   bands by leaving out each band in turn (AAOT and Galata), the sensitivity to the settings of the fit, the
   extension beyond 1150 nm, and the change from invRrs 1.4.0 of the products v1.2.0.
+- **End-to-end verification of the RadCalNet-OC products**: for engineers who install, port or operate the
+  production chain, without the physics: the verification kit of the repository (input file of three days of
+  AAOT, reference daily products and their sunglint-filtered copy, `run_chain.py` and `check_products.py`), the
+  run of the chain, the check against the reference (PASSED / FAILED, tolerances), the sunglint masking rule and
+  what a failure looks like.
 - **From AERONET-OC to top of atmosphere**: each step of the chain in detail on one day, from a prepared input file:
   the aerosol mixture retrieved and its fit of the spectral aerosol optical thickness, the simulation at full
   spectral resolution, the convolution to 10 nm bands and a propagation of the uncertainty of the inputs.
@@ -34,5 +39,6 @@ summary = make_products('AAOT', 'lev20', name='VEIT', start='2025-04-01', end='2
 
 radcalnet_oc_products
 radcalnet_oc_invrrs_reconstruction
+radcalnet_oc_verification
 radcalnet_oc_aeronet_oc_toa
 ```

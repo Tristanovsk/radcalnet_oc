@@ -8,6 +8,16 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [Unreleased]
 
 ### Added
+- Verification kit of the RadCalNet-OC products (`docs/source/tutorials/data/verification`), for engineers who
+  install, port or operate the production chain: input file of 28 AERONET-OC measurements of AAOT (VEIT) on
+  10 March, 2 April and 2 July 2025 (sunglint filter: all kept, 1 of 7 kept, none kept), reference daily products and
+  their glint-filtered copy (radcalnet_oc 1.2.0, invRrs 1.4.0, full TOA LUT), `run_chain.py` (steps of
+  `make_products` on an input file) and `check_products.py` (files, times and variables against the reference with
+  tolerances; numpy / pandas / xarray only, so it also checks another implementation), README in plain language.
+  Tutorial *End-to-end verification of the RadCalNet-OC products* (`radcalnet_oc_verification.ipynb`), maintainer
+  script `scripts/verification/make_kit.py`, tests `tests/test_verification.py` (the end-to-end run needs the full
+  TOA LUT and invRrs 1.4.0). Tutorial *Hyperspectral water reflectance from AERONET-OC with invRrs*
+  (`radcalnet_oc_invrrs_reconstruction.ipynb`).
 - RadCalNet-OC products in the package: module `radcalnet_oc.products` (the chain of
   `scripts/radcalnet_products/make_products.py` as functions: `simulate_month`, `to_10nm`, `write_daily`,
   `glint_ok`, `glint_filtered`, and the driver `make_products(site, level, name, start, end, odir, cache, ...)`, whose
