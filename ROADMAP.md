@@ -141,8 +141,9 @@ with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next ra
       wind direction; refit of the glint statistics with the ERA5 wind instead of the platform wind (task 7)
       before changing the defaults of `Sunglint`; thin cirrus in the simulation or as a screening term;
     - open: screening (box size 600 m half-size vs 150-300 m, SWIR and cirrus thresholds, homogeneity). Adjacency:
-      moved to task 33; the land term is not the common NIR excess (same excess at the three sites, 13-29 km from
-      the coast) but is bounded only to a few 1e-4 at VEIT.
+      moved to task 33. The land term is not the common NIR excess: the excess is the same at the three sites, 13-29
+      km from the coast. SMART-G gives 0.2-0.3e-3 at VEIT at 865 nm for boundary-layer aerosol and up to 0.8e-3
+      with aerosol aloft.
     - *Regression slope below 1 (22 November 2026, `scripts/s2_toa_matchup/slope_analysis.py`)*: the slope of the
       simulation against MSI is 0.65-0.71 at 865 nm and 0.27-0.52 at 1610-2190 nm (VEIT, CORO, ROI, sunglint-flag
       selections). With MSI on the x axis, 1 - slope = cov(MSI - sim, MSI) / var(MSI): a term missing from the
@@ -508,13 +509,57 @@ the adjacency effect (33), computed with the same atmospheres.
       2e-4 / 0 at VEIT / GABU / CORO (coast at 13 / 23 / 29 km), hence 0.23 / 0.10 / 0.04e-3 at 865 nm for land at
       0.30. The aerosol term vanishes beyond 10 km and the molecular term scales as lambda^-4, so the effect falls
       off steeply in the SWIR.
-    - *The reach of the aerosol term decides the answer.* With exponential kernels of 12.5 km (25 km) instead of
-      3.7 km, AOT(865) about 0.06 and land at 0.40, the term becomes 2.3 (5.1) / 1.1 (3.0) / 0.4 (1.5)e-3 at VEIT /
-      GABU / CORO, as large as the NIR excess of task 10. The 6S function holds for a nadir view and one aerosol
-      profile. Elevated layers (Saharan dust at 3-5 km), off-nadir views (OLCI up to 55 deg), multiple scattering
-      and the forward peak of coarse particles all lengthen it (Santer and Schmechtig 2000, Appl. Opt.; Bulgarelli
-      et al. 2014, Appl. Opt., and Bulgarelli and Zibordi 2018, RSE, on adjacency effects at mid-latitude coastal
-      sites including AAOT: compare with their values).
+    - *The reach of the aerosol term was the open question.* With exponential kernels of 12.5 km (25 km) instead of
+      3.7 km, the term would have been 2.3 (5.1)e-3 at VEIT, as large as the NIR excess of task 10. The SMART-G
+      reference below settles it. Literature: Santer and Schmechtig 2000, Appl. Opt.; Bulgarelli et al. 2014,
+      Appl. Opt.; Bulgarelli and Zibordi 2018, RSE, on adjacency effects at mid-latitude coastal sites including
+      AAOT. Compare with their values.
+    - *SMART-G environment functions (5 December 2026, `scripts/adjacency/smartg_environment.py`,
+      `/data/radcalnet/studies/adjacency`).* Backward Monte Carlo, plane-parallel (afglms, 0.1 km layers below 6
+      km), land albedo 1 and black sea, 1e7 photons per run (+/- 4e-5 at 865 nm), 443-1610 nm, SZA 20-60, VZA 0
+      and 40. Aerosols at AOT(550) 0.1: WASO uniform below H = 0.5-4 km, the default OPAC profiles of
+      continental_clean (40 % of the AOT above 2 km, up to 12 km) and maritime_clean, and mineral_transported at
+      3-5 km.
+      1. *Radial functions* (black sea disk of radius R): share of the environment signal from beyond R at 865 nm,
+         nadir (VZA 40):
+
+         | case | 10 km | 13 km | 30 km | 6S, 13 km | 6S, 30 km |
+         | --- | --- | --- | --- | --- | --- |
+         | molecules only | 43 % (48) | 36 % (41) | 18 % (22) | 33 % | 8 % |
+         | WASO, H = 2 km | 8 % (10) | 6 % (8) | 3 % (4) | 6 % | 1.3 % |
+         | continental_clean | 14 % (19) | 12 % (15) | 5 % (7) | 6 % | 1.2 % |
+         | dust at 3-5 km | 9 % (12) | 7 % (9) | 2.5 % (3) | 4 % | 0.7 % |
+
+         With boundary-layer aerosol the light from more than about 15 km away is scattered by the molecules (the
+         aerosol near field is even more compact than in 6S: 70-75 % within 0.2-0.8 km). The 6S molecular
+         function is right up to about 10 km, but its tail is too short: the far field is twice the 6S value at
+         30 km. Aerosol above the boundary layer (OPAC free troposphere, elevated dust) adds a tail of its own.
+         The view angle lengthens every function (x 1.2-1.5 at VZA 40). A fit by three exponentials (rms < 0.01;
+         `smartg_radial_fit_865.csv`) has a far term of 5-30 % with lengths of 14-45 km (molecules: 31 % at 46 km).
+      2. *Site term* (Natural Earth 10 m land as an albedo map, env=5, +/- 100 km), 865 nm, SZA 40, land reflectance
+         0.30, in 1e-3:
+
+         | case | VEIT | GABU | CORO |
+         | --- | --- | --- | --- |
+         | molecules only | 0.24-0.28 | 0.12-0.18 | 0.06-0.10 |
+         | WASO, H = 1-2 km | 0.22-0.33 | 0.13-0.21 | 0.05-0.10 |
+         | continental_clean | 0.50-0.77 | 0.30-0.48 | 0.12-0.23 |
+         | dust at 3-5 km | 0.49-0.80 | 0.26-0.50 | 0.13-0.19 |
+
+         Ranges are over nadir, east VZA 35 deg and west VZA 20 deg. The 6S values (0.23 / 0.10 / 0.04) hold for
+         boundary-layer aerosol within x 1-1.5. The term is x 2-3.5 larger when 40 % of the AOT is above 2 km.
+         The largest values are for the oblique east views, whose line of sight leans over the sea: the longer
+         path matters more than the side of the view. The sun azimuth changes the term by < 0.02e-3. For land at
+         0.40, multiply by 1.33.
+      3. *Against the matchups*: the predicted VEIT - CORO difference at 865 nm is +0.15-0.25e-3 for
+         boundary-layer aerosol and +0.35-0.6e-3 with aerosol aloft, against -0.13 (S3A) and -0.39e-3 (S3B)
+         observed. The first is within the site-to-site scatter; the second needs a compensating term at CORO. The
+         land term is therefore 10-35 % of the VEIT excess, not its common part. For a vegetated spectrum
+         (0.04 / 0.06 / 0.30 / 0.22), the step from 665 to 865 nm is 0.1-0.6e-3 at VEIT and 0-0.16e-3 at CORO,
+         so it is not the step common to the sites either. Other bands at VEIT:
+         - 443 nm: 0.45-0.6e-3 for black water. With the real contrast to the sea (about 0.015), it is about
+           0.2e-3, 0.15 % of the TOA signal.
+         - 1610 nm: 0.01-0.04e-3 for boundary-layer aerosol, 0.25-0.5e-3 with coarse dust aloft.
     - *The matchups bound it.* The OLCI excess at 865 nm (Oa17, S3A / S3B) is the same at the three sites: VEIT
       2.3 / 1.7, GABU 2.0 / 1.6, CORO 2.4 / 2.1e-3; at VZA 30-40 deg 2.4 / 2.1 / 2.3e-3. A land term of any of the
       reaches above falls by a factor of 3-6 from VEIT to CORO. Views from the land side (sensor west of the
@@ -524,12 +569,18 @@ the adjacency effect (33), computed with the same atmospheres.
       at VEIT and +0.8e-3 at CORO) looks like a red edge but is also the same at the three sites. It is therefore
       more likely in the water reflectance reconstructed between the AERONET-OC bands at 667 and 779 nm (task 32)
       than in vegetation. Unless another site-dependent term compensates, the land term at VEIT is at most about
-      0.3-0.5e-3 at 865 nm. It is not the main part of the excess, but it is larger than the cirrus term (0.2e-3)
+      0.3-0.5e-3 at 865 nm, as SMART-G gives for boundary-layer aerosol (below). It is not the main part of the excess, but it is larger than the cirrus term (0.2e-3)
       and of the order of the 1e-3 that the aerosol backscatter leaves unexplained.
     *Work for the next model:*
     1. *Environment functions consistent with the LUT*: backward Monte Carlo with a 3D surface (SMART-G, Ramon et
        al. 2019, JQSRT, which also couples the ocean; libRadtran MYSTIC as a cross-check), molecules and aerosols
-       separately. Tabulate f(r, azimuth relative to the view) per wavelength node, aerosol model, AOT node,
+       separately. *Started (5 December 2026)*: radial functions and the three site terms above. Next:
+       - the radcalnet_oc mixtures (WASO_rh0, COAV, MACL) with the vertical profile of the OSOAA LUT (2 km scale
+         height by default, to confirm);
+       - the share of the AOT above the boundary layer at the sites per month (CAMS or CALIPSO), which now decides
+         the term (x 2-3.5);
+       - the rough sea instead of the black one (reflection of the land light);
+       - a check of the plane-parallel geometry at 100 km against the spherical mode of SMART-G. Tabulate f(r, azimuth relative to the view) per wavelength node, aerosol model, AOT node,
        vertical profile (scale heights 1, 2 and 4 km, and an elevated layer), and VZA / VAA node, in radial bins
        out to 100 km. Check against the 6S functions at nadir and against the primary-scattering approximation of
        Santer and Schmechtig (2000).
