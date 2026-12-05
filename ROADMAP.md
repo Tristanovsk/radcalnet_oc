@@ -142,8 +142,8 @@ with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next ra
       before changing the defaults of `Sunglint`; thin cirrus in the simulation or as a screening term;
     - open: screening (box size 600 m half-size vs 150-300 m, SWIR and cirrus thresholds, homogeneity). Adjacency:
       moved to task 33. The land term is not the common NIR excess: the excess is the same at the three sites, 13-29
-      km from the coast. SMART-G gives 0.2-0.3e-3 at VEIT at 865 nm for boundary-layer aerosol and up to 0.8e-3
-      with aerosol aloft.
+      km from the coast. SMART-G with the CAMS aerosol profiles gives 0.28-0.42e-3 at VEIT at 865 nm at nadir
+      and 0.41-0.69e-3 for the OLCI east views (land 0.30), and VEIT higher than CORO, unlike the matchups.
     - *Regression slope below 1 (22 November 2026, `scripts/s2_toa_matchup/slope_analysis.py`)*: the slope of the
       simulation against MSI is 0.65-0.71 at 865 nm and 0.27-0.52 at 1610-2190 nm (VEIT, CORO, ROI, sunglint-flag
       selections). With MSI on the x axis, 1 - slope = cov(MSI - sim, MSI) / var(MSI): a term missing from the
@@ -503,7 +503,7 @@ the adjacency effect (33), computed with the same atmospheres.
     where <rho>_R and <rho>_A are the surroundings weighted by the molecular and aerosol environment functions and
     rho_t the uniform sea of the LUT. It is neither in the simulation nor in the products; `residual_budget.py`
     takes half of a 6S upper bound.
-    *State (4 December 2026):*
+    *State (5 December 2026):*
     - *6S estimate* (`sixs_terms.py`: 6S functions for a nadir view, reach about 12.5 km for the molecules and
       3.7 km for the aerosols; Natural Earth 10 m land): land weights W_R 0.089 / 0.044 / 0.016 and W_P 1e-3 /
       2e-4 / 0 at VEIT / GABU / CORO (coast at 13 / 23 / 29 km), hence 0.23 / 0.10 / 0.04e-3 at 865 nm for land at
@@ -560,6 +560,45 @@ the adjacency effect (33), computed with the same atmospheres.
          - 443 nm: 0.45-0.6e-3 for black water. With the real contrast to the sea (about 0.015), it is about
            0.2e-3, 0.15 % of the TOA signal.
          - 1610 nm: 0.01-0.04e-3 for boundary-layer aerosol, 0.25-0.5e-3 with coarse dust aloft.
+      4. *CAMS aerosol profiles (5 December 2026, `scripts/adjacency/cams_profiles.py`,
+         `/data/radcalnet/studies/adjacency/cams`).* CAMS EAC4 monthly means at 09 UTC (OLCI / MSI overpass),
+         2015-2024, at the grid point nearest to each site: the 11 aerosol mass mixing ratios on the 15 pressure
+         levels 1000-100 hPa, with a hygroscopic growth of the extinction with the relative humidity, and each
+         species scaled to its CAMS AOD(550) (a dry profile as the bound). The profiles are almost the same at the
+         three sites:
+
+         | | VEIT | GABU | CORO |
+         | --- | --- | --- | --- |
+         | AOT above 1 km | 46-69 % (62) | 44-69 % (58) | 45-69 % (59) |
+         | AOT above 2 km | 27-44 % (38) | 26-47 % (36) | 27-46 % (36) |
+         | height below which 90 % of the AOT lies | 4.1-4.9 km | 3.9-5.1 km | 4.3-5.2 km |
+         | dust share of the AOT | 1-19 % | 5-25 % | 4-20 % |
+
+         Ranges are over the months; the yearly median is in brackets. Without the hygroscopic growth, 2-4 points
+         more of the AOT lies above 2 km. The share aloft is lowest in December and January and highest from May to
+         August (Saharan dust in spring, a deep summer boundary layer and transport). CAMS is therefore close to
+         the OPAC continental_clean default (40 % above 2 km), not to the boundary-layer cases. The CAMS AOD(550)
+         at the sites (median 0.16-0.18) is 40-60 % above the AERONET-OC monthly medians, but only the shape is
+         used. SMART-G site term with the CAMS profile per month, the AERONET-OC monthly median AOT(550) (0.06-0.16)
+         and the OPAC WASO phase matrix (extinction forced with `prof_aer`), 865 nm, SZA 40, land 0.30, in 1e-3:
+
+         | view | VEIT | GABU | CORO |
+         | --- | --- | --- | --- |
+         | nadir | 0.28-0.42 (0.36) | 0.17-0.24 (0.21) | 0.07-0.14 (0.09) |
+         | east, VZA 35 | 0.41-0.69 (0.54) | 0.23-0.43 (0.32) | 0.12-0.19 (0.14) |
+         | west, VZA 20 | 0.33-0.46 (0.38) | 0.18-0.25 (0.22) | 0.08-0.14 (0.11) |
+         | nadir, same AOT, all below 2 km | 0.24-0.30 (0.28) | 0.12-0.18 (0.15) | 0.06-0.11 (0.08) |
+
+         Ranges are over the months, with the yearly median in brackets; the Monte Carlo noise is +/- 0.012e-3. The
+         CAMS profile raises the term by a factor of 1.2-1.4 at nadir and 1.4-1.5 for the east views over aerosol
+         below 2 km: less than the factor 2-3.5 of the OPAC cases at AOT 0.1, because the AERONET-OC AOT is lower
+         in winter, when the profile is also shallowest. The term follows the season: at VEIT, east views, 0.41 in
+         December and 0.69e-3 in August, before any seasonal change of the land reflectance. With the CAMS
+         profiles, VEIT - CORO is +0.27e-3 at nadir and +0.40e-3 for the east views, against -0.13 / -0.39e-3
+         observed in OLCI: the land term stays a site-dependent part of the VEIT excess (15-30 %), not its common
+         part. To be checked: the CAMS heights against lidar (CALIOP over the sites; EARLINET Potenza and
+         Bucharest; Flentje et al. 2021, GMD, ceilometers; a lidar comparison over Spain finds CAMS too low
+         below 2 km, Chazette 2026, AMT, which would lower the term).
     - *The matchups bound it.* The OLCI excess at 865 nm (Oa17, S3A / S3B) is the same at the three sites: VEIT
       2.3 / 1.7, GABU 2.0 / 1.6, CORO 2.4 / 2.1e-3; at VZA 30-40 deg 2.4 / 2.1 / 2.3e-3. A land term of any of the
       reaches above falls by a factor of 3-6 from VEIT to CORO. Views from the land side (sensor west of the
@@ -569,16 +608,17 @@ the adjacency effect (33), computed with the same atmospheres.
       at VEIT and +0.8e-3 at CORO) looks like a red edge but is also the same at the three sites. It is therefore
       more likely in the water reflectance reconstructed between the AERONET-OC bands at 667 and 779 nm (task 32)
       than in vegetation. Unless another site-dependent term compensates, the land term at VEIT is at most about
-      0.3-0.5e-3 at 865 nm, as SMART-G gives for boundary-layer aerosol (below). It is not the main part of the excess, but it is larger than the cirrus term (0.2e-3)
+      0.3-0.7e-3 at 865 nm, as SMART-G gives with the CAMS profiles (below). It is not the main part of the excess, but it is larger than the cirrus term (0.2e-3)
       and of the order of the 1e-3 that the aerosol backscatter leaves unexplained.
     *Work for the next model:*
     1. *Environment functions consistent with the LUT*: backward Monte Carlo with a 3D surface (SMART-G, Ramon et
        al. 2019, JQSRT, which also couples the ocean; libRadtran MYSTIC as a cross-check), molecules and aerosols
-       separately. *Started (5 December 2026)*: radial functions and the three site terms above. Next:
+       separately. *Started (5 December 2026)*: radial functions, the three site terms and the CAMS monthly
+       profiles above. Next:
        - the radcalnet_oc mixtures (WASO_rh0, COAV, MACL) with the vertical profile of the OSOAA LUT (2 km scale
          height by default, to confirm);
-       - the share of the AOT above the boundary layer at the sites per month (CAMS or CALIPSO), which now decides
-         the term (x 2-3.5);
+       - the CAMS heights against CALIOP and EARLINET at the sites, and the profile per date (CAMS forecast, 60
+         model levels) instead of the monthly climatology, for the matchups;
        - the rough sea instead of the black one (reflection of the land light);
        - a check of the plane-parallel geometry at 100 km against the spherical mode of SMART-G. Tabulate f(r, azimuth relative to the view) per wavelength node, aerosol model, AOT node,
        vertical profile (scale heights 1, 2 and 4 km, and an elevated layer), and VZA / VAA node, in radial bins
@@ -588,7 +628,7 @@ the adjacency effect (33), computed with the same atmospheres.
        monthly composites instead of a fixed vegetated value (summer cropland of the Po plain can exceed 0.30 at 865 nm,
        so 0.30 is not a safe upper bound). The water of the environment comes from Sentinel-2 / OLCI L2 (GRS), for the Po
        and Danube plumes within the aerosol reach. Use a coastline at least as fine as the Sentinel-2 water mask
-       (the Venice lagoon is water). Take the aerosol profile per site and month from CAMS or CALIPSO.
+       (the Venice lagoon is water). The aerosol profile per site and month is from CAMS (point 4 above).
     3. *In the chain*: per site and month, precompute <rho>_R and <rho>_A for the kernel shapes, so that the run-time
        cost is one interpolation. Add dR_env as a variable of the products and a term of the uncertainty budget
        (task 17, replacing the half bound of `residual_budget.py`), with a flag above a threshold set with the
