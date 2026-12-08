@@ -37,3 +37,7 @@ docs/_build/
 
 # Overleaf project of the roadmap (own git repo, remote "overleaf")
 /reports/roadmap_2026-12/
+# local state of build_deck.py and copies of the decks edited in Google Slides (8-9 MB each; on Gdrive)
+/scripts/presentations/*/.last_build.json
+/scripts/presentations/*/assets/
+/scripts/presentations/*/equations/*.pdf

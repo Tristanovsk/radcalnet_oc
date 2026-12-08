@@ -1,0 +1,26 @@
+% Adjacency model of GRS with the aerosol coupling (GRS adjacency paper, Eqs. adj, rho_e, infit), for slide 25
+\documentclass[12pt,border=2pt,varwidth=9.6cm]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\definecolor{teal}{HTML}{0D555C}
+\definecolor{ink}{HTML}{1A1A1A}
+\begin{document}
+\color{ink}
+\textbf{\color{teal}Adjacency term (depends on the AOT $\tau$)}
+\begin{equation*}
+  \Delta\rho_{\mathrm{adj}}(\mathbf{x},\tau) = T_g\,T^{\downarrow}(\theta_s,\tau)\,t_d(\theta_v,\tau)\,
+  \frac{\rho_e(\mathbf{x},\tau)-\rho(\mathbf{x})}{1-S(\tau)\,\rho_e(\mathbf{x},\tau)}
+\end{equation*}
+\begin{equation*}
+  \rho_e(\mathbf{x},\tau) = \iint \rho(\mathbf{x}')\,h_\tau(\mathbf{x}-\mathbf{x}')\,d^2\mathbf{x}',\qquad
+  h_\tau = \frac{1}{2\pi r}\frac{dF_\tau}{dr}
+\end{equation*}
+\textbf{\color{teal}Aerosol coupling: inside the GRS aerosol fit}
+\begin{multline*}
+  \hat\tau = \max\Big\{\tau_{\mathrm{ref}}:\\
+  \#\Big[\frac{R_{\mathrm{TOA}}}{T_g} - R_{\mathrm{diff}}(\tau_{\mathrm{ref}})
+  - \Delta\rho_{\mathrm{adj}}(\tau_{\mathrm{ref}}) < 0\Big] < 5\,\%\Big\}
+\end{multline*}
+then $R_{rs}$ with $\Delta\rho_{\mathrm{adj}}$ at the retrieved AOT map $\hat\tau(\mathbf{x})$
+\end{document}

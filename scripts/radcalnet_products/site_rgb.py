@@ -96,7 +96,9 @@ def _halo(w=2):
     return [patheffects.withStroke(linewidth=w, foreground='k', alpha=0.7)]
 
 
-def plot_site(code, date, out, dpi=250):
+def plot_site(code, date, out, dpi=250, fs=1.0, short=False):
+    '''RGB of the site and zoom on the platform; ``fs``: factor on the font sizes, ``short``: short labels (slides,
+    with ``fs`` about 2.4 for a figure shown 4-5 inches wide).'''
     s = SITES[code]
     safe = find_safe(s['tile'], date, s.get('orbit'))
     bands, tr, crs = read_bands(safe, s['bbox'])
@@ -108,24 +110,28 @@ def plot_site(code, date, out, dpi=250):
 
     fig = plt.figure(figsize=(12, 6.2))
     ax = fig.add_axes([0.0, 0.0, 0.6, 1.0])
-    az = fig.add_axes([0.665, 0.08, 0.32, 0.8])
+    az = fig.add_axes([0.665, 0.08, 0.32, 0.8] if fs <= 1 else [0.70, 0.16, 0.28, 0.68])
     ax.imshow(img, extent=ext, interpolation='none')
-    ax.plot(px, py, marker='s', ms=10, mfc='none', mec='#ff3b30', mew=1.8)
-    ax.annotate(s['label'], (px, py), xytext=(10, 8), textcoords='offset points', color='w', fontsize=10,
-                weight='bold', path_effects=_halo())
+    ax.plot(px, py, marker='s', ms=10 * fs ** 0.5, mfc='none', mec='#ff3b30', mew=1.8)
+    ax.annotate(code if short else s['label'], (px, py), xytext=(10 * fs, 8 * fs), textcoords='offset points',
+                color='w', fontsize=10 * fs, weight='bold', path_effects=_halo(2 * fs ** 0.5))
     for name, (lo, la) in s['places'].items():
         qx, qy = to.transform(lo, la)
         if ext[0] < qx < ext[1] and ext[2] < qy < ext[3]:
-            ax.annotate(name, (qx, qy), color='w', fontsize=8, ha='center', path_effects=_halo())
+            u = (qx - ext[0]) / (ext[1] - ext[0])   # names near an edge aligned inwards (large fonts)
+            ha = 'center' if fs <= 1 or 0.2 < u < 0.8 else ('left' if u <= 0.2 else 'right')
+            ax.annotate(name, (qx, qy), color='w', fontsize=8 * fs, ha=ha, path_effects=_halo(2 * fs ** 0.5))
     L = s['scalebar_km'] * 1000.
     bx, by = ext[0] + 0.04 * (ext[1] - ext[0]), ext[2] + 0.05 * (ext[3] - ext[2])
     ax.plot([bx, bx + L], [by, by], c='w', lw=3, solid_capstyle='butt', path_effects=_halo(3))
     ax.annotate(f'{s["scalebar_km"]} km', (bx + L / 2, by), xytext=(0, 5), textcoords='offset points', ha='center',
-                color='w', fontsize=9, path_effects=_halo())
-    ax.annotate(f'{safe.name[:3]} MSI L1C, {date[:4]}-{date[4:6]}-{date[6:]}, B4-B3-B2 at 10 m', (0.99, 0.01),
-                xycoords='axes fraction', ha='right', va='bottom', color='w', fontsize=8, path_effects=_halo())
+                color='w', fontsize=9 * fs, path_effects=_halo(2 * fs ** 0.5))
+    ax.annotate(f'{safe.name[:3]} MSI L1C, {date[:4]}-{date[4:6]}-{date[6:]}' +
+                ('' if short else ', B4-B3-B2 at 10 m'), (0.99, 0.01),
+                xycoords='axes fraction', ha='right', va='bottom', color='w', fontsize=8 * fs,
+                path_effects=_halo(2 * fs ** 0.5))
     z = s['zoom']
-    ax.add_patch(plt.Rectangle((px - z, py - z), 2 * z, 2 * z, fill=False, ec='yellow', lw=1.2))
+    ax.add_patch(plt.Rectangle((px - z, py - z), 2 * z, 2 * z, fill=False, ec='yellow', lw=1.2 * fs ** 0.5))
     ax.set_axis_off()
     ax.set(xlim=ext[:2], ylim=ext[2:])
 
@@ -150,10 +156,16 @@ def plot_site(code, date, out, dpi=250):
         az.contour(g, g, roi.astype(float), [0.5], colors='#ff2bd6', linewidths=2.0)
         az.contour(g, g, (d <= 10.).astype(float), [0.5], colors='#ff3b30', linewidths=1.2)
     az.add_patch(plt.Rectangle((-600, -600), 1200, 1200, fill=False, ec='w', ls='--', lw=1.2))
-    az.plot(0, 0, '+', color='#ff3b30', ms=12, mew=1.8)
-    az.set(xlim=(-z, z), ylim=(-z, z), xlabel='x (m, east of the AERONET-OC coordinates)', ylabel='y (m, north)')
-    az.tick_params(labelsize=8)
-    if s['roi'] is not None:
+    az.plot(0, 0, '+', color='#ff3b30', ms=12 * fs ** 0.5, mew=1.8 * fs ** 0.5)
+    az.set(xlim=(-z, z), ylim=(-z, z))
+    az.set_xlabel('x (m, east)' if short else 'x (m, east of the AERONET-OC coordinates)', fontsize=10 * fs)
+    az.set_ylabel('y (m, north)', fontsize=10 * fs)
+    az.tick_params(labelsize=8 * fs)
+    if short:
+        az.locator_params(nbins=3)
+        az.set_title(f'ROI (magenta): {2 * half:g} m\nminus platform + {buffer:g} m' if s['roi'] is not None
+                     else 'dashed: 1.2 km box', fontsize=9 * fs)
+    elif s['roi'] is not None:
         az.set_title(f'{code}: ROI (magenta), square of half-size {half:g} m\nminus the structure (red) + {buffer:g} m; '
                      'dashed: 1.2 km box', fontsize=9)
     else:
