@@ -34,3 +34,6 @@ docs/_build/
 
 # Compiled reports
 /reports/*/main.pdf
+
+# Overleaf project of the roadmap (own git repo, remote "overleaf")
+/reports/roadmap_2026-12/
