@@ -11,7 +11,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Gaseous absorption moved to the package `gasabs` (roadmap 2027, decision of 8 December 2026): `Gases`,
   `O2LineByLine`, `GaseousTransmittance`, `GasCoupling`, `path_length_transmittance`,
   `path_length_transmittance_mixture` and the gas tables (REPTRAN, line-by-line O2, coupling tables eta and ppld,
-  PRISMA water-vapour transmittance) are no longer in radcalnet_oc; new dependency `gasabs>=0.1,<0.2`. Products
+  PRISMA water-vapour transmittance) are no longer in radcalnet_oc; new dependency `gasabs>=0.1,<0.3`. Products
   unchanged (regression simulation bitwise identical). `radcalnet_oc.kernel.<name>` and
   `radcalnet_oc.GaseousTransmittance` / `GasCoupling` are deprecated aliases (DeprecationWarning, removed in 1.4);
   `kernel.ConfiguredGaseousTransmittance` keeps the default `o2_model` of the configuration. Product attribute

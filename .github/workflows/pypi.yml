@@ -54,7 +54,7 @@ jobs:
         run: |
           python -m venv /tmp/venv
           # gasabs must be on PyPI before a release that depends on it (here from its GitHub tag)
-          /tmp/venv/bin/pip install "gasabs @ git+https://github.com/Tristanovsk/gasabs@v0.1.0"
+          /tmp/venv/bin/pip install "gasabs @ git+https://github.com/Tristanovsk/gasabs@v0.2.0"
           /tmp/venv/bin/pip install dist/*.whl pytest
           # from a copy of the tests, so that the installed package is imported, not the repository
           cp -r tests /tmp/tests && cd /tmp && /tmp/venv/bin/python -m pytest -q tests
