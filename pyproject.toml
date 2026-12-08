@@ -33,7 +33,6 @@ include = ["radcalnet_oc", "radcalnet_oc.*"]
 # Zenodo (radcalnet_oc.config.ensure_toa_lut)
 [tool.setuptools.package-data]
 "radcalnet_oc"= ['*.yml',
-                 'data/lut/gases/*.nc',
                  'data/lut/atmo/*.nc',
                  'data/auxdata/*',
                  'data/aeronet/*.csv',

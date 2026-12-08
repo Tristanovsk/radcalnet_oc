@@ -10,6 +10,7 @@ import os
 
 import numpy as np
 import xarray as xr
+import gasabs
 import pandas as pd
 import datetime
 
@@ -245,9 +246,9 @@ class LUT:
         self.lut_file = lut_file
         self.trans_lut_file = trans_lut_file
         self.dirdata = config['path']['lutdata']
-        self.abs_gas_file = files('radcalnet_oc.data.lut.gases') / 'lut_abs_opt_thickness_normalized.nc'
+        self.abs_gas_file = gasabs.GAS_LUT_FILE
         # self.lut_file = opj(self.dirdata, 'lut', 'opac_osoaa_lut_v2.nc')
-        self.water_vapor_transmittance_file = files('radcalnet_oc.data.lut.gases') / 'water_vapor_transmittance.nc'
+        self.water_vapor_transmittance_file = gasabs.WATER_VAPOR_TRANSMITTANCE_FILE
 
         self.load_auxiliary_data()
 

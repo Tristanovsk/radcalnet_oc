@@ -7,6 +7,17 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+- Gaseous absorption moved to the package `gasabs` (roadmap 2027, decision of 8 December 2026): `Gases`,
+  `O2LineByLine`, `GaseousTransmittance`, `GasCoupling`, `path_length_transmittance`,
+  `path_length_transmittance_mixture` and the gas tables (REPTRAN, line-by-line O2, coupling tables eta and ppld,
+  PRISMA water-vapour transmittance) are no longer in radcalnet_oc; new dependency `gasabs>=0.1,<0.2`. Products
+  unchanged (regression simulation bitwise identical). `radcalnet_oc.kernel.<name>` and
+  `radcalnet_oc.GaseousTransmittance` / `GasCoupling` are deprecated aliases (DeprecationWarning, removed in 1.4);
+  `kernel.ConfiguredGaseousTransmittance` keeps the default `o2_model` of the configuration. Product attribute
+  `gasabs_version`. `scripts/make_o2_lbl_lut.py` moved to gasabs; the coupling fit scripts write to the gasabs
+  checkout.
+
 ### Added
 - Verification kit of the RadCalNet-OC products (`docs/source/tutorials/data/verification`), for engineers who
   install, port or operate the production chain: input file of 28 AERONET-OC measurements of AAOT (VEIT) on
