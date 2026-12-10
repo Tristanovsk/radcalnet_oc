@@ -19,5 +19,4 @@ dependencies:
     - scipy
     - pandas>=2.0.3
     - pyyaml
-    - gasabs @ git+https://github.com/Tristanovsk/gasabs@v0.2.0
     - -r requirements.txt

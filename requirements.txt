@@ -1,5 +1,5 @@
 numpy
-gasabs>=0.1,<0.3
+gasabs>=0.2,<0.3
 scipy
 pandas>=2.0.3
 xarray
