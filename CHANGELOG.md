@@ -7,16 +7,13 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
-### Changed
-- Gaseous absorption moved to the package `gasabs` (roadmap 2027, decision of 8 December 2026): `Gases`,
-  `O2LineByLine`, `GaseousTransmittance`, `GasCoupling`, `path_length_transmittance`,
-  `path_length_transmittance_mixture` and the gas tables (REPTRAN, line-by-line O2, coupling tables eta and ppld,
-  PRISMA water-vapour transmittance) are no longer in radcalnet_oc; new dependency `gasabs>=0.2,<0.3` (PyPI). Products
-  unchanged (regression simulation bitwise identical). `radcalnet_oc.kernel.<name>` and
-  `radcalnet_oc.GaseousTransmittance` / `GasCoupling` are deprecated aliases (DeprecationWarning, removed in 1.4);
-  `kernel.ConfiguredGaseousTransmittance` keeps the default `o2_model` of the configuration. Product attribute
-  `gasabs_version`. `scripts/make_o2_lbl_lut.py` moved to gasabs; the coupling fit scripts write to the gasabs
-  checkout.
+## [1.3.0] - 2026-12-12
+
+The gaseous absorption is in the package `gasabs` (roadmap 2027): the transmittances and the TOA simulation are
+unchanged. Two changes give product values different from 1.2.0: the total uncertainty includes the model gap
+`u_model` by default (`uncertainty_budget(..., model=False)` gives the budget of 1.2.0), and the sediment n_i shape
+of the Rrs reconstruction is pinned to `'atd_ext:0.5'` (1.2.0 used the default of the installed invRrs, `'wl_a_sed'`
+with invRrs 1.4.0). The release set 2027.1 (consistency only) will use a later version.
 
 ### Added
 - Verification kit of the RadCalNet-OC products (`docs/source/tutorials/data/verification`), for engineers who
@@ -69,6 +66,15 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   both sides.
 
 ### Changed
+- Gaseous absorption moved to the package `gasabs` (roadmap 2027, decision of 8 December 2026): `Gases`,
+  `O2LineByLine`, `GaseousTransmittance`, `GasCoupling`, `path_length_transmittance`,
+  `path_length_transmittance_mixture` and the gas tables (REPTRAN, line-by-line O2, coupling tables eta and ppld,
+  PRISMA water-vapour transmittance) are no longer in radcalnet_oc; new dependency `gasabs>=0.2,<0.3` (PyPI). Products
+  unchanged (regression simulation bitwise identical). `radcalnet_oc.kernel.<name>` and
+  `radcalnet_oc.GaseousTransmittance` / `GasCoupling` are deprecated aliases (DeprecationWarning, removed in 1.4);
+  `kernel.ConfiguredGaseousTransmittance` keeps the default `o2_model` of the configuration. Product attribute
+  `gasabs_version`. `scripts/make_o2_lbl_lut.py` moved to gasabs; the coupling fit scripts write to the gasabs
+  checkout.
 - Rrs reconstruction (`radcalnet_oc.reconstruction.Reconstruction`): the sediment n_i shape of invRrs is pinned
   (`ni_shape=NI_SHAPE`, `'atd_ext:0.5'`) instead of following the default of the installed invRrs (`'wl_a_sed'` in
   invRrs 1.4.0, `'atd_ext:0.5'` in its later versions); with an invRrs that does not know the shape, its default is
@@ -363,7 +369,8 @@ First release published on PyPI (`pip install radcalnet_oc`).
 
 - Initial version.
 
-[Unreleased]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.0.1...v1.0.2
