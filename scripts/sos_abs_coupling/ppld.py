@@ -158,7 +158,7 @@ def apply(eff, model, a, term):
     return out.broadcast_like(t0).where(np.isfinite(t0)) if term != "Ed" else out
 
 
-TABLE = cp.os.path.join(cp.HERE, "..", "..", "radcalnet_oc", "data", "auxdata", "gas_coupling_ppld.csv")
+TABLE = cp.os.path.join(cp.HERE, "..", "..", "..", "gasabs", "gasabs", "data", "gas_coupling_ppld.csv")
 
 
 def table_frame(model):

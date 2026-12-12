@@ -95,20 +95,22 @@ Atmosphere
    :template: autosummary/class.rst
    :nosignatures:
 
-   radcalnet_oc.kernel.GaseousTransmittance
-   radcalnet_oc.kernel.GasCoupling
-   radcalnet_oc.kernel.O2LineByLine
-   radcalnet_oc.kernel.Gases
    radcalnet_oc.kernel.Aerosol
    radcalnet_oc.kernel.Misc
    radcalnet_oc.kernel.Radiometry
 
+The gaseous transmittance (``GaseousTransmittance``, ``O2LineByLine``, ``Gases``), the absorption-scattering
+coupling (``GasCoupling``) and the photon path-length functions (``path_length_transmittance``,
+``path_length_transmittance_mixture``) are in the package ``gasabs`` since radcalnet_oc 1.3; the
+names ``radcalnet_oc.kernel.<name>`` are deprecated aliases. :py:class:`~radcalnet_oc.kernel.ConfiguredGaseousTransmittance`
+sets the default ``o2_model`` from the configuration.
+
 .. autosummary::
    :toctree: generated
+   :template: autosummary/class.rst
    :nosignatures:
 
-   radcalnet_oc.kernel.path_length_transmittance
-   radcalnet_oc.kernel.path_length_transmittance_mixture
+   radcalnet_oc.kernel.ConfiguredGaseousTransmittance
 
 Sunglint
 --------

@@ -19,8 +19,12 @@ import logging
 
 from importlib.resources import files
 
-from . import GaseousTransmittance, GasCoupling, Misc, LUT, SolarIrradiance, __version__
+from gasabs import GasCoupling
+import gasabs
+
+from . import Misc, LUT, SolarIrradiance, __version__
 from .kernel import GAS_COUPLING, GAS_COUPLINGS, GAS_COUPLING_FILE, GAS_COUPLING_PPLD_FILE
+from .kernel import ConfiguredGaseousTransmittance as GaseousTransmittance
 from .config import load_config, LUT_FILE_BACKUP
 from .lut import WIND, interp_wl_loglog
 #: pressure of the Rayleigh optical thickness of the OSOAA runs of the look-up tables (hPa): AP.MOT of the runs is the
@@ -82,7 +86,7 @@ class Process():
     :ivar lut: :py:class:`~radcalnet_oc.lut.LUT` object with the look-up tables
     :ivar full_wl: wavelengths of the simulation (nm), from the gaseous absorption LUT (350--2500 nm)
     :ivar F0: extraterrestrial solar irradiance at ``full_wl`` (mW m-2 nm-1)
-    :ivar gas_trans: :py:class:`~radcalnet_oc.kernel.GaseousTransmittance` object
+    :ivar gas_trans: ``gasabs.GaseousTransmittance`` object
     :ivar radcalnet_db: output :py:class:`xarray.Dataset`, set by :py:meth:`execute`
     '''
 
@@ -114,13 +118,13 @@ class Process():
             ``'kurucz'``
         :param Rrs_name: name of the remote-sensing reflectance variable in ``input_db``
         :param o2_model: absorption of O2, ``'reptran'`` or ``'lbl'`` (line by line in the O2-B and O2-A
-            bands, see :py:class:`~radcalnet_oc.kernel.GaseousTransmittance`); by default
+            bands, see ``gasabs.GaseousTransmittance``); by default
             ``settings: o2_model`` of the configuration (``'lbl'``)
         :param gas_coupling: gaseous transmittance of the scattered light: ``'decoupled'`` (air mass of the
             direct beam, :math:`1/\mu_0 + 1/\mu_v` for ``Ratm`` and the water-leaving term, :math:`1/\mu_0` for
             ``Ed``), ``'effective_air_mass'`` (effective air masses or single-scattering blend per absorption
             window, computed at 5 cm-1) or ``'path_length'`` (photon path-length model, channel by channel),
-            in the O2 and H2O bands of 684-990 nm, see :py:class:`~radcalnet_oc.kernel.GasCoupling`; by
+            in the O2 and H2O bands of 684-990 nm, see ``gasabs.GasCoupling``; by
             default ``settings: gas_coupling`` of the configuration (``'path_length'``)
         :param rrs_extension: remote-sensing reflectance beyond the spectral range of the input:
             ``'pure_water'`` (semi-analytical model with the absorption of pure water, fitted on the
@@ -227,7 +231,7 @@ class Process():
         Also sets the transmittances applied to each term of the signal: ``Tg_Ed`` (downwelling irradiance),
         ``Tg_atm`` (path reflectance ``Ratm``) and ``Tg_w`` (water-leaving term). They are ``Tg_d``,
         ``Tg_du`` and ``Tg_du`` with ``gas_coupling='decoupled'``, and the transmittances for the effective
-        air masses of :py:class:`~radcalnet_oc.kernel.GasCoupling` with ``'effective_air_mass'``.
+        air masses of ``gasabs.GasCoupling`` with ``'effective_air_mass'``.
         '''
         input_db = self.input_db
         self.gas_trans.gas_tc['h2o'] = input_db.tcwv
@@ -713,7 +717,7 @@ class Process():
     def provenance(self):
         '''
         Settings of the simulation, written as global attributes of ``radcalnet_db``: version of the package
-        (:py:func:`package_version`), O2 model, gas coupling and its coefficient table, spectral extension
+        (:py:func:`package_version`), version of gasabs, O2 model, gas coupling and its coefficient table, spectral extension
         of Rrs, solar spectrum, default wind speed and TOA look-up table (file and DOI of its Zenodo record,
         or the light LUT of the package).
 
@@ -726,6 +730,7 @@ class Process():
             record = (config.get('zenodo') or {}).get('record')
             lut_doi = f'10.5281/zenodo.{record}' if record else 'unknown'
         return {'radcalnet_oc_version': package_version(),
+                'gasabs_version': gasabs.__version__,
                 'o2_model': self.gas_trans.o2_model,
                 'gas_coupling': self.gas_coupling,
                 'gas_coupling_table': Path(str(self.gas_coupling_file)).name if self.gas_coupling_file else 'none',

@@ -290,7 +290,7 @@ with :math:`N_A` the Avogadro number, :math:`h` the Planck constant and :math:`c
 Gaseous transmittance
 ---------------------
 
-Implemented in :py:class:`~radcalnet_oc.kernel.GaseousTransmittance`. Absorption by gases is treated separately from scattering. For a path of air mass
+Implemented in ``gasabs.GaseousTransmittance``. Absorption by gases is treated separately from scattering. For a path of air mass
 :math:`m = 1/\mu` (with :math:`\mu = \mu_0` downward and :math:`\mu = \mu_v` upward), the
 transmittance of a gas :math:`g` with total column :math:`U_g` is
 
@@ -335,7 +335,7 @@ O\ :sub:`2`-A (760 nm) bands over its 0.04-0.06 nm cells and makes these bands t
 O\ :sub:`2` bands, and the retrieval of the fluorescence in-filling); band-averaged signals of broad bands
 are much less affected.
 
-With ``o2_model='lbl'`` (default; :py:class:`~radcalnet_oc.kernel.GaseousTransmittance`,
+With ``o2_model='lbl'`` (default; ``gasabs.GaseousTransmittance``,
 :py:class:`~radcalnet_oc.process.Process`, ``--o2_model lbl`` on the command line, or
 ``settings: o2_model`` of the configuration), the O\ :sub:`2` absorption in 682.6-701.8 and 754.7-775.2 nm
 is computed line by line: vertical optical thickness :math:`\tau_{O_2}` from the HITRAN lines of the three
@@ -393,8 +393,8 @@ absorber column (effective air mass :math:`m/2` for a weak absorption, less when
 mass is :math:`m = 1/\mu_0 + 1/\mu_v` for the path reflectance (:math:`\eta_{atm} \approx 0.4`-:math:`0.7`)
 and the water-leaving term (:math:`\eta_w \approx 1.02`-:math:`1.05`), :math:`m = 1/\mu_0` for the
 irradiance. The blend is used for the path reflectance in the O\ :sub:`2`-A head and the 940 nm core, the
-effective air mass elsewhere. The coefficients (:py:class:`~radcalnet_oc.kernel.GasCoupling`, table
-``data/auxdata/gas_coupling_eta.csv``) are fitted on simulations with water vapour columns of 0.5-4
+effective air mass elsewhere. The coefficients (``gasabs.GasCoupling``, table
+``gasabs/data/gas_coupling_eta.csv``) are fitted on simulations with water vapour columns of 0.5-4
 g cm\ :sup:`-2`, solar zenith angles of 20-70°, AOT(550) of 0.05-0.4 (maritime aerosols) and viewing angles
 up to 60° away from the sunglint, the direct sunglint being removed from the path reflectance as in the
 look-up tables; outside these ranges the variables are clipped. The fits minimise the absolute error of the
@@ -403,7 +403,7 @@ the first version in the research tutorial :doc:`tutorials/research/radcalnet_oc
 
 The coefficients are fitted on the transmittances of 5 cm\ :sup:`-1` intervals, much less saturated than
 the channels of the gaseous table of RadCalNet-OC: applied channel by channel, the blend would diverge in
-the saturated channels of the 940 nm band. :py:meth:`~radcalnet_oc.kernel.GasCoupling.correction` therefore
+the saturated channels of the 940 nm band. ``gasabs.GasCoupling.correction`` therefore
 smooths the transmittance to 5 cm\ :sup:`-1`, :math:`\bar T`, computes the correction :math:`\bar T^{model}`
 there and applies it to each channel keeping the interval means, by scaling the absorptance when the
 absorption decreases (path reflectance) and the transmittance when it increases:
@@ -439,19 +439,19 @@ of the distribution of the absorber paths crossed by its photons. With a Gamma d
 
 which tends to :math:`T_g(\eta m)` when :math:`s^2 \to 0` and decreases as a power law in the saturated lines.
 :math:`\eta` and :math:`s^2` are linear in :math:`m - 2`, :math:`\tau_{550} - 0.1` and :math:`\ln(U/2)` per
-absorption window and term (table ``data/auxdata/gas_coupling_ppld.csv``, :py:meth:`~radcalnet_oc.kernel.GasCoupling.path_length`).
+absorption window and term (table ``gasabs/data/gas_coupling_ppld.csv``, ``gasabs.GasCoupling.path_length``).
 They are fitted on the same SOS-ABS simulations, whose CKD intervals are first decomposed into sums of
 exponentials :math:`T_g(m) = \sum_i a_i e^{-\tau_i m}` from the direct-beam transmittance at 15 air masses
 (:math:`T_{term} = \sum_i a_i (1 + s^2 \eta \tau_i m)^{-1/s^2}`, script ``scripts/sos_abs_coupling/ppld.py``).
 The model being monochromatic, it is applied channel by channel to the REPTRAN table (a channel is a single
 exponential) and, with ``o2_model='lbl'``, line by line inside each cell
-(:py:meth:`~radcalnet_oc.kernel.GaseousTransmittance.get_path_length_transmittance`): no smoothing to the
+(``gasabs.GaseousTransmittance.get_path_length_transmittance``): no smoothing to the
 resolution of the fit is needed, and a single form serves all the windows (path reflectance:
 :math:`\eta \approx 0.45`-:math:`0.65`, :math:`s^2 \approx 0.7`-:math:`2.3`; water-leaving term and irradiance:
 :math:`\eta \approx 1.02`-:math:`1.05`, :math:`s^2 \approx 0`-:math:`0.1`).
 
 The optical path :math:`\tau` of a channel is computed from the optical thicknesses
-(:py:meth:`~radcalnet_oc.kernel.GaseousTransmittance.get_optical_path`), not as :math:`-\ln T_g(m)`, which
+(``gasabs.GaseousTransmittance.get_optical_path``), not as :math:`-\ln T_g(m)`, which
 underflows in the saturated channels.
 
 Saturated water-vapour cores (form ``'ppld2'``)
@@ -460,8 +460,8 @@ Saturated water-vapour cores (form ``'ppld2'``)
 In the cores of the 1380 and 1880 nm bands (MSI B10, OLI B9), the path reflectance is the light scattered above
 most of the water vapour, and a single Gamma distribution decays too fast: MSI B10 of dark water is 0.12 against
 1.00 × 10\ :sup:`-3` for SOS-ABS (2 g cm\ :sup:`-2`, AOT 0.05). The form ``'ppld2'`` of the table adds a second,
-heavy-tailed path distribution (:py:func:`~radcalnet_oc.kernel.path_length_transmittance_mixture`,
-:py:meth:`~radcalnet_oc.kernel.GasCoupling.path_length_mixture`):
+heavy-tailed path distribution (``gasabs.path_length_transmittance_mixture``,
+``gasabs.GasCoupling.path_length_mixture``):
 
 .. math::
    :label: tg_ppld2
@@ -510,7 +510,7 @@ atmosphere is described by an external mixture of these models with proportions
    X(\lambda, \tau_a) = \sum_k f_k\, X_k(\lambda, \tau_a).
 
 The proportions can be retrieved from the AERONET spectral aerosol optical thickness with
-:py:class:`~radcalnet_oc.kernel.Aerosol`. The
+``gasabs.Aerosol``. The
 measured AOT is normalized by its value at the reference wavelength,
 :math:`\tilde{\tau}_a(\lambda) = \tau_a(\lambda)/\tau_a(\lambda_{ref})`, and fitted with the
 normalized AOT spectra :math:`\tilde{\tau}_k` of three models (desert, maritime clean and

@@ -66,7 +66,6 @@ jobs:
           required = ['radcalnet_oc/config.yml',
                       'radcalnet_oc/data/lut/atmo/toa_lut_opac_ultra_light.nc',
                       'radcalnet_oc/data/lut/atmo/transmittance_lut_opac_wind_v3.nc',
-                      'radcalnet_oc/data/lut/gases/lut_abs_opt_thickness_normalized.nc',
                       'radcalnet_oc/data/auxdata/rayleigh_bodhaine.txt',
                       'radcalnet_oc/data/aeronet/info_aeronet_oc_sentinel2_location.csv',
                       'radcalnet_oc/data/template/template_clear_water.nc']

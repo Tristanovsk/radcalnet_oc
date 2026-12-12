@@ -1,6 +1,6 @@
 # Roadmap of radcalnet_oc
 
-Status: 22 November 2026. The tasks are ordered from the easiest to the hardest, in four tiers; within a tier,
+Status: 4 December 2026. The tasks are ordered from the easiest to the hardest, in four tiers; within a tier,
 in the suggested order (task numbers are kept stable; new tasks take the next free number). The validation that motivates them is in the report
 [`reports/validation_roadmap_2026-11`](reports/validation_roadmap_2026-11) (Sentinel-2 L1C matchups at four
 AERONET-OC sites, coupling study against SOS-ABS, computing performance).
@@ -60,11 +60,12 @@ about 0.3 point.
   hGRS 2.1.0 has the solar spectrum as a setting of its L1 drivers (tsis by default, thuillier2003 available); GRS
   keeps the coupling and the pressure scaling on its study branch `feature/abs_scat_coupling` (3.2.0.dev0).
 
-**Suggested order (27 November 2026):** 27 and the Sentinel-3 full run and tutorial rerun of 31 are done.
+**Suggested order (4 December 2026):** 27, the Sentinel-3 full run and tutorial rerun of 31, and the delivery of
+the six site documents (30) are done.
 14 (B10: the path-length model cannot represent the saturated core, 0.19 of SOS-ABS; next an explicit term for the scattering above the absorber),
-30 (GABU-U); then the next steps of 10 (OSOAA with the AERONET
+then the next steps of 10 (OSOAA with the AERONET
 aerosols of AAOT, inversions at GABU and CORO) and the open points of 31 (S3B spectral responses, S3A 2018 at VEIT; the VEIT monitoring with AAOT only is done); then 9
-with 8 alongside, 24 and 26; then 15, 17 and 28.
+with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next radiative transfer model (Tier 4).
 
 ## Tier 1: quick wins (hours to a day each)
 
@@ -139,8 +140,10 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
       +0.13 to +0.20e-3, residual -2.5e-3 at AAOT L2.0, -1.8e-3 for AOT < 0.08, task 25); anisotropic statistics with the ERA5
       wind direction; refit of the glint statistics with the ERA5 wind instead of the platform wind (task 7)
       before changing the defaults of `Sunglint`; thin cirrus in the simulation or as a screening term;
-    - open: screening (box size 600 m half-size vs 150-300 m, SWIR and cirrus thresholds, homogeneity) and
-      adjacency (distance to the coast, Section-7, Galata).
+    - open: screening (box size 600 m half-size vs 150-300 m, SWIR and cirrus thresholds, homogeneity). Adjacency:
+      moved to task 33. The land term is not the common NIR excess: the excess is the same at the three sites, 13-29
+      km from the coast. SMART-G with the CAMS aerosol profiles gives 0.28-0.42e-3 at VEIT at 865 nm at nadir
+      and 0.41-0.69e-3 for the OLCI east views (land 0.30), and VEIT higher than CORO, unlike the matchups.
     - *Regression slope below 1 (22 November 2026, `scripts/s2_toa_matchup/slope_analysis.py`)*: the slope of the
       simulation against MSI is 0.65-0.71 at 865 nm and 0.27-0.52 at 1610-2190 nm (VEIT, CORO, ROI, sunglint-flag
       selections). With MSI on the x axis, 1 - slope = cov(MSI - sim, MSI) / var(MSI): a term missing from the
@@ -273,6 +276,22 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
     is one constant value per month from April to August 2026 (level 1.5; also runs of constant wind and pressure in
     March 2021, level 2.0): fill or climatology values, which feed the sunglint and its uncertainty in the CORO
     products of these months; flag or replace them (ERA5 wind, task 7) before the next CORO products.
+    *Delivered (4 December 2026)*: the six documents (VEIT, GABU, CORO; Q and U) are harmonised on the layout of
+    VEIT-Q, all at revision 2 (2026/12/04; each log has revision 1 and revision 2), RadCalNet logo on
+    the U title pages, pushed to Overleaf; PDFs named QA4EO-WGCV-RadCalNet-<code>-<Q|U>-v1. Content added:
+    - *GABU-U on 1.2.0*: region of interest at Galata (square of half-size 200 m minus the platform + 100 m,
+      `roi_selection.py`, `s2_toa_matchup.py`), Sentinel-2 matchups rerun with v1.2.0, regression slope (1.01 at
+      665 nm, 0.70 at 865 nm, 0.32 at 1610 nm), uncertainty per sunglint level (median / p90 at 865 nm: 12.3 / 34.9 %
+      all geometries, 9.6 / 21.7 % without high or near-specular, 9.3 / 13.8 % without moderate either).
+    - *Q documents*: Sentinel-2 image and platform location instead of Google Earth (`site_rgb.py`); spatial
+      uniformity (relative IQR at 865 nm, 5-7 % from 200 m to 3 km); products Rrs per site; compact AERONET-OC
+      climatology (`site_climatology.py`: AOT(500) and Angstrom exponent from the valid bands nearest to each
+      wavelength, Galata bands changed in 2018).
+    - *300 m (OLCI) pixels* (`s3_pixel_contamination.py`, Sentinel-2 L1C aggregated over 25 grid offsets): the pixel
+      containing the platform is +0.24 / +0.30 / +0.64e-3 above the far field at 865 nm (VEIT / GABU / CORO, +1.3 /
+      +1.7 / +3.8 %, p90 up to 8 %), but the 3x3 median of the matchups only +0.02 to +0.05e-3 (0.1-0.3 %), and
+      0 without the platform blocks: the 3x3 median is adequate for OLCI.
+    Remaining: update the statements when the products change (tasks 14, 27, 32); the Section-7 wind issue above.
 31. **Sentinel-3 OLCI Cal/Val monitoring** (`notebook/sentinel3/sentinel3_radcalnet_oc_toa_calval_monitoring.ipynb`):
     ratio OLCI / simulation per band, site and platform at VEIT, GABU and CORO with the 1.2 model, the uncertainty
     budget and the glint flags. Quick run (VEIT, summer 2020): OLCI 1-2.5 % above the simulation in the blue,
@@ -458,6 +477,12 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
 
 ## Tier 4: research and long term
 
+**Next radiative transfer model.** The next rebuild of the TOA LUT should gather in one set of simulations the
+changes that each need new radiative transfer runs: viewing angles beyond 48.9 deg and vector RT (13, 21),
+line-by-line H2O (19), denser spectral nodes (20), an aerosol model with AERONET-like backscatter if task 10
+confirms it, the explicit term above the absorber in the saturated windows (14), and the environment functions of
+the adjacency effect (33), computed with the same atmospheres.
+
 19. **H2O absorption table.** REPTRAN absorbs one third less than the CKD of SOS-ABS at 1380 nm and 25-40 %
     more at 720, 900, 1880 and 2150 nm, more than the coupling residual: line-by-line H2O in the strong bands,
     following `scripts/make_o2_lbl_lut.py` for O2.
@@ -471,6 +496,148 @@ with 8 alongside, 24 and 26; then 15, 17 and 28.
     flags, RadCalNet-like hyperspectral TOA product per site and day; Sentinel-3/OLCI, Landsat-8/9,
     PACE/OCI and hyperspectral missions (EnMAP, PRISMA, FLEX). *Started*: daily products of a site
     (`make_products.py`), Sentinel-3 OLCI monitoring (task 31).
+33. **Adjacency (environment) effect in the next radiative transfer model.** The LUT (OSOAA, plane-parallel)
+    assumes an infinite uniform sea. Land, or water brighter than the target, within the reach of the atmospheric
+    point-spread function adds, in the 6S form (Tanre et al. 1981; Vermote et al., 6S),
+    dR_env = T(theta_s) [t_dR(theta_v) (<rho>_R - rho_t) + t_dA(theta_v) (<rho>_A - rho_t)] / (1 - S <rho>),
+    where <rho>_R and <rho>_A are the surroundings weighted by the molecular and aerosol environment functions and
+    rho_t the uniform sea of the LUT. It is neither in the simulation nor in the products; `residual_budget.py`
+    takes half of a 6S upper bound.
+    *State (5 December 2026):*
+    - *6S estimate* (`sixs_terms.py`: 6S functions for a nadir view, reach about 12.5 km for the molecules and
+      3.7 km for the aerosols; Natural Earth 10 m land): land weights W_R 0.089 / 0.044 / 0.016 and W_P 1e-3 /
+      2e-4 / 0 at VEIT / GABU / CORO (coast at 13 / 23 / 29 km), hence 0.23 / 0.10 / 0.04e-3 at 865 nm for land at
+      0.30. The aerosol term vanishes beyond 10 km and the molecular term scales as lambda^-4, so the effect falls
+      off steeply in the SWIR.
+    - *The reach of the aerosol term was the open question.* With exponential kernels of 12.5 km (25 km) instead of
+      3.7 km, the term would have been 2.3 (5.1)e-3 at VEIT, as large as the NIR excess of task 10. The SMART-G
+      reference below settles it. Literature: Santer and Schmechtig 2000, Appl. Opt.; Bulgarelli et al. 2014,
+      Appl. Opt.; Bulgarelli and Zibordi 2018, RSE, on adjacency effects at mid-latitude coastal sites including
+      AAOT. Compare with their values.
+    - *SMART-G environment functions (5 December 2026, `scripts/adjacency/smartg_environment.py`,
+      `/data/radcalnet/studies/adjacency`).* Backward Monte Carlo, plane-parallel (afglms, 0.1 km layers below 6
+      km), land albedo 1 and black sea, 1e7 photons per run (+/- 4e-5 at 865 nm), 443-1610 nm, SZA 20-60, VZA 0
+      and 40. Aerosols at AOT(550) 0.1: WASO uniform below H = 0.5-4 km, the default OPAC profiles of
+      continental_clean (40 % of the AOT above 2 km, up to 12 km) and maritime_clean, and mineral_transported at
+      3-5 km.
+      1. *Radial functions* (black sea disk of radius R): share of the environment signal from beyond R at 865 nm,
+         nadir (VZA 40):
+
+         | case | 10 km | 13 km | 30 km | 6S, 13 km | 6S, 30 km |
+         | --- | --- | --- | --- | --- | --- |
+         | molecules only | 43 % (48) | 36 % (41) | 18 % (22) | 33 % | 8 % |
+         | WASO, H = 2 km | 8 % (10) | 6 % (8) | 3 % (4) | 6 % | 1.3 % |
+         | continental_clean | 14 % (19) | 12 % (15) | 5 % (7) | 6 % | 1.2 % |
+         | dust at 3-5 km | 9 % (12) | 7 % (9) | 2.5 % (3) | 4 % | 0.7 % |
+
+         With boundary-layer aerosol the light from more than about 15 km away is scattered by the molecules (the
+         aerosol near field is even more compact than in 6S: 70-75 % within 0.2-0.8 km). The 6S molecular
+         function is right up to about 10 km, but its tail is too short: the far field is twice the 6S value at
+         30 km. Aerosol above the boundary layer (OPAC free troposphere, elevated dust) adds a tail of its own.
+         The view angle lengthens every function (x 1.2-1.5 at VZA 40). A fit by three exponentials (rms < 0.01;
+         `smartg_radial_fit_865.csv`) has a far term of 5-30 % with lengths of 14-45 km (molecules: 31 % at 46 km).
+      2. *Site term* (Natural Earth 10 m land as an albedo map, env=5, +/- 100 km), 865 nm, SZA 40, land reflectance
+         0.30, in 1e-3:
+
+         | case | VEIT | GABU | CORO |
+         | --- | --- | --- | --- |
+         | molecules only | 0.24-0.28 | 0.12-0.18 | 0.06-0.10 |
+         | WASO, H = 1-2 km | 0.22-0.33 | 0.13-0.21 | 0.05-0.10 |
+         | continental_clean | 0.50-0.77 | 0.30-0.48 | 0.12-0.23 |
+         | dust at 3-5 km | 0.49-0.80 | 0.26-0.50 | 0.13-0.19 |
+
+         Ranges are over nadir, east VZA 35 deg and west VZA 20 deg. The 6S values (0.23 / 0.10 / 0.04) hold for
+         boundary-layer aerosol within x 1-1.5. The term is x 2-3.5 larger when 40 % of the AOT is above 2 km.
+         The largest values are for the oblique east views, whose line of sight leans over the sea: the longer
+         path matters more than the side of the view. The sun azimuth changes the term by < 0.02e-3. For land at
+         0.40, multiply by 1.33.
+      3. *Against the matchups*: the predicted VEIT - CORO difference at 865 nm is +0.15-0.25e-3 for
+         boundary-layer aerosol and +0.35-0.6e-3 with aerosol aloft, against -0.13 (S3A) and -0.39e-3 (S3B)
+         observed. The first is within the site-to-site scatter; the second needs a compensating term at CORO. The
+         land term is therefore 10-35 % of the VEIT excess, not its common part. For a vegetated spectrum
+         (0.04 / 0.06 / 0.30 / 0.22), the step from 665 to 865 nm is 0.1-0.6e-3 at VEIT and 0-0.16e-3 at CORO,
+         so it is not the step common to the sites either. Other bands at VEIT:
+         - 443 nm: 0.45-0.6e-3 for black water. With the real contrast to the sea (about 0.015), it is about
+           0.2e-3, 0.15 % of the TOA signal.
+         - 1610 nm: 0.01-0.04e-3 for boundary-layer aerosol, 0.25-0.5e-3 with coarse dust aloft.
+      4. *CAMS aerosol profiles (5 December 2026, `scripts/adjacency/cams_profiles.py`,
+         `/data/radcalnet/studies/adjacency/cams`).* CAMS EAC4 monthly means at 09 UTC (OLCI / MSI overpass),
+         2015-2024, at the grid point nearest to each site: the 11 aerosol mass mixing ratios on the 15 pressure
+         levels 1000-100 hPa, with a hygroscopic growth of the extinction with the relative humidity, and each
+         species scaled to its CAMS AOD(550) (a dry profile as the bound). The profiles are almost the same at the
+         three sites:
+
+         | | VEIT | GABU | CORO |
+         | --- | --- | --- | --- |
+         | AOT above 1 km | 46-69 % (62) | 44-69 % (58) | 45-69 % (59) |
+         | AOT above 2 km | 27-44 % (38) | 26-47 % (36) | 27-46 % (36) |
+         | height below which 90 % of the AOT lies | 4.1-4.9 km | 3.9-5.1 km | 4.3-5.2 km |
+         | dust share of the AOT | 1-19 % | 5-25 % | 4-20 % |
+
+         Ranges are over the months; the yearly median is in brackets. Without the hygroscopic growth, 2-4 points
+         more of the AOT lies above 2 km. The share aloft is lowest in December and January and highest from May to
+         August (Saharan dust in spring, a deep summer boundary layer and transport). CAMS is therefore close to
+         the OPAC continental_clean default (40 % above 2 km), not to the boundary-layer cases. The CAMS AOD(550)
+         at the sites (median 0.16-0.18) is 40-60 % above the AERONET-OC monthly medians, but only the shape is
+         used. SMART-G site term with the CAMS profile per month, the AERONET-OC monthly median AOT(550) (0.06-0.16)
+         and the OPAC WASO phase matrix (extinction forced with `prof_aer`), 865 nm, SZA 40, land 0.30, in 1e-3:
+
+         | view | VEIT | GABU | CORO |
+         | --- | --- | --- | --- |
+         | nadir | 0.28-0.42 (0.36) | 0.17-0.24 (0.21) | 0.07-0.14 (0.09) |
+         | east, VZA 35 | 0.41-0.69 (0.54) | 0.23-0.43 (0.32) | 0.12-0.19 (0.14) |
+         | west, VZA 20 | 0.33-0.46 (0.38) | 0.18-0.25 (0.22) | 0.08-0.14 (0.11) |
+         | nadir, same AOT, all below 2 km | 0.24-0.30 (0.28) | 0.12-0.18 (0.15) | 0.06-0.11 (0.08) |
+
+         Ranges are over the months, with the yearly median in brackets; the Monte Carlo noise is +/- 0.012e-3. The
+         CAMS profile raises the term by a factor of 1.2-1.4 at nadir and 1.4-1.5 for the east views over aerosol
+         below 2 km: less than the factor 2-3.5 of the OPAC cases at AOT 0.1, because the AERONET-OC AOT is lower
+         in winter, when the profile is also shallowest. The term follows the season: at VEIT, east views, 0.41 in
+         December and 0.69e-3 in August, before any seasonal change of the land reflectance. With the CAMS
+         profiles, VEIT - CORO is +0.27e-3 at nadir and +0.40e-3 for the east views, against -0.13 / -0.39e-3
+         observed in OLCI: the land term stays a site-dependent part of the VEIT excess (15-30 %), not its common
+         part. To be checked: the CAMS heights against lidar (CALIOP over the sites; EARLINET Potenza and
+         Bucharest; Flentje et al. 2021, GMD, ceilometers; a lidar comparison over Spain finds CAMS too low
+         below 2 km, Chazette 2026, AMT, which would lower the term).
+    - *The matchups bound it.* The OLCI excess at 865 nm (Oa17, S3A / S3B) is the same at the three sites: VEIT
+      2.3 / 1.7, GABU 2.0 / 1.6, CORO 2.4 / 2.1e-3; at VZA 30-40 deg 2.4 / 2.1 / 2.3e-3. A land term of any of the
+      reaches above falls by a factor of 3-6 from VEIT to CORO. Views from the land side (sensor west of the
+      target, relative azimuth < 90 deg) do not read higher: they are lower at all three sites (VEIT -1.0, GABU -1.8,
+      CORO -0.7e-3), which is consistent with the backscatter signature and the season (winter, low AOT) rather
+      than with land. The step of the excess from 665 to 709 nm (+0.5 to +0.7e-3 in OLCI at all sites, +1.0e-3 in MSI
+      at VEIT and +0.8e-3 at CORO) looks like a red edge but is also the same at the three sites. It is therefore
+      more likely in the water reflectance reconstructed between the AERONET-OC bands at 667 and 779 nm (task 32)
+      than in vegetation. Unless another site-dependent term compensates, the land term at VEIT is at most about
+      0.3-0.7e-3 at 865 nm, as SMART-G gives with the CAMS profiles (below). It is not the main part of the excess, but it is larger than the cirrus term (0.2e-3)
+      and of the order of the 1e-3 that the aerosol backscatter leaves unexplained.
+    *Work for the next model:*
+    1. *Environment functions consistent with the LUT*: backward Monte Carlo with a 3D surface (SMART-G, Ramon et
+       al. 2019, JQSRT, which also couples the ocean; libRadtran MYSTIC as a cross-check), molecules and aerosols
+       separately. *Started (5 December 2026)*: radial functions, the three site terms and the CAMS monthly
+       profiles above. Next:
+       - the radcalnet_oc mixtures (WASO_rh0, COAV, MACL) with the vertical profile of the OSOAA LUT (2 km scale
+         height by default, to confirm);
+       - the CAMS heights against CALIOP and EARLINET at the sites, and the profile per date (CAMS forecast, 60
+         model levels) instead of the monthly climatology, for the matchups;
+       - the rough sea instead of the black one (reflection of the land light);
+       - a check of the plane-parallel geometry at 100 km against the spherical mode of SMART-G. Tabulate f(r, azimuth relative to the view) per wavelength node, aerosol model, AOT node,
+       vertical profile (scale heights 1, 2 and 4 km, and an elevated layer), and VZA / VAA node, in radial bins
+       out to 100 km. Check against the 6S functions at nadir and against the primary-scattering approximation of
+       Santer and Schmechtig (2000).
+    2. *Surroundings per site and date*: land reflectance from Sentinel-2 L2A (60 m) or MODIS MCD43A4 (NBAR, 500 m)
+       monthly composites instead of a fixed vegetated value (summer cropland of the Po plain can exceed 0.30 at 865 nm,
+       so 0.30 is not a safe upper bound). The water of the environment comes from Sentinel-2 / OLCI L2 (GRS), for the Po
+       and Danube plumes within the aerosol reach. Use a coastline at least as fine as the Sentinel-2 water mask
+       (the Venice lagoon is water). The aerosol profile per site and month is from CAMS (point 4 above).
+    3. *In the chain*: per site and month, precompute <rho>_R and <rho>_A for the kernel shapes, so that the run-time
+       cost is one interpolation. Add dR_env as a variable of the products and a term of the uncertainty budget
+       (task 17, replacing the half bound of `residual_budget.py`), with a flag above a threshold set with the
+       budget.
+    4. *Validation*: the gradient with the distance to the coast over the AERONET-OC sites at 1-30 km (task 9);
+       the season of the land NIR at a fixed geometry; land-side against sea-side lines of sight at large VZA
+       (OLCI); the land fingerprint (red edge at 700-750 nm, soil in the SWIR) in the residuals of hyperspectral
+       matchups (EnMAP, PRISMA, task 26), which also resolve the near field. Compare at AAOT with the published
+       Monte Carlo estimates (Bulgarelli and Zibordi).
 
 ## Done
 
@@ -479,7 +646,12 @@ Unreleased (after 1.2.0):
 - Model gap in the uncertainty budget (`u_model`, task 17).
 - Direct and diffuse irradiance at the bottom of the atmosphere (`Process.boa_irradiance`).
 - Thuillier (2003) composite solar spectrum (`solar_database='thuillier2003'`).
-- Products and site documents (task 30), Sentinel-3 monitoring notebook (task 31), O2-A studies (task 26).
+- Products and site documents (task 30, delivered at revision 2 on 4 December 2026), Sentinel-3 monitoring
+  notebook (task 31), O2-A studies (task 26).
+- Verification kit of the products (`docs/source/tutorials/data/verification`, `scripts/verification/make_kit.py`,
+  tutorial *End-to-end verification of the RadCalNet-OC products*, `tests/test_verification.py`).
+- Region of interest at Galata, 300 m pixel contamination (`s3_pixel_contamination.py`), climatology with the
+  nearest valid bands (`site_climatology.py`).
 
 Version 1.2.0 (18 November 2026, task 23):
 

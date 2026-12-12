@@ -16,7 +16,7 @@ Command line: python coupling.py fit [LUT_DIR] [OUTPUT_CSV]
     fit the adopted model (FORMS_ADOPTED: effective air mass, single-scattering blend for the path
     reflectance in the O2-A head and the 940 nm core) on the LUTs of LUT_DIR (default data/v2) and write the
     table of radcalnet_oc
-    (default radcalnet_oc/data/auxdata/gas_coupling_eta.csv).
+    (default gasabs/data/gas_coupling_eta.csv of the sibling gasabs checkout).
 """
 import os
 import sys
@@ -31,7 +31,7 @@ DATA = os.environ.get("SOS_ABS_DATA") or next(
     (d for d in (os.path.join(HERE, "data"), "/data/sos_abs_coupling") if os.path.isdir(d)), os.path.join(HERE, "data"))
 DATA_V1 = DATA
 DATA_V2 = os.path.join(DATA, "v2")
-TABLE = os.path.join(HERE, "..", "..", "radcalnet_oc", "data", "auxdata", "gas_coupling_eta.csv")
+TABLE = os.path.join(HERE, "..", "..", "..", "gasabs", "gasabs", "data", "gas_coupling_eta.csv")
 
 # absorption windows of the parameterization; the O2-A band (head and R branch / P branch, either side of
 # the band origin at 762 nm) and the 940 nm band (shoulder / core) are split, their parts saturating
