@@ -60,6 +60,13 @@ about 0.3 point.
   hGRS 2.1.0 has the solar spectrum as a setting of its L1 drivers (tsis by default, thuillier2003 available); GRS
   keeps the coupling and the pressure scaling on its study branch `feature/abs_scat_coupling` (3.2.0.dev0).
 
+**Update (10 December 2026), OSOAA version comparison** (OSOAA_profile develop 328acd0, `docs/source/tutorials/research/version_comparison.ipynb`: 5 builds (2023, Nov 22, Dec 5, develop, develop + pseudo-spherical) x 9 cases, relative change |b/a - 1|, vza <= 60). The TOA path reflectance, the sky radiance and
+Ed at 0+ at wind 2 are unchanged since the 2023 build (<= 0.03 %): the Zenodo TOA LUT and the atmo_full / off-node
+runs need no rerun for code reasons, and the matchup residuals are not an OSOAA version effect. For task 33 (and the
+v4.1 cross-check), the pseudo-spherical option of OSOAA (`atm_spherical=1`) gives the plane-parallel error directly:
+< 0.2 % up to sza 60, 3-4 % at 440 nm and sza 80 (0.8 % at 865 nm). Wind 0 runs made before 2026-12-05 carry the
+flat-sea Fresnel bug (up to 11.7 % above water at sza 80).
+
 **Suggested order (4 December 2026):** 27, the Sentinel-3 full run and tutorial rerun of 31, and the delivery of
 the six site documents (30) are done.
 14 (B10: the path-length model cannot represent the saturated core, 0.19 of SOS-ABS; next an explicit term for the scattering above the absorber),
