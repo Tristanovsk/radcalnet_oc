@@ -42,7 +42,17 @@ section *Coupling of absorption and scattering*). They are not part of the packa
                                             # and conclusions_fullrange.md
    ```
 
-4. **Slides** (optional): `slides/extract_figures.py` extracts the figures of the executed notebook,
+4. **Surface altitude and NO2** (sets for gasabs / GRS, set up 2026-12-13; need `gas_profile.py` and
+   `sos_parts.py` of SOS-ABS `python/tools`, SOS-ABS master >= ceea840):
+
+   ```bash
+   python make_luts_altitude.py check|run|assemble   # v2/v3/v5 settings over a surface at 1.5 / 3 / 4.5 km
+                                                      # (profile cut at z0), 96 channels -> data/alt/z<z0>
+   python make_luts_no2.py check|run|assemble|fit    # NO2 alone in the stratosphere, 0-1 km or 2-5 km:
+                                                      # eta of R0, A, Ed -> gas_coupling_no2.csv
+   ```
+
+5. **Slides** (optional): `slides/extract_figures.py` extracts the figures of the executed notebook,
    `slides/make_slides.js` builds the deck (generated files ignored).
 
 ## Tracked results
