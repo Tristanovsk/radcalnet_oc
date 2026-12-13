@@ -52,7 +52,9 @@ ATM_TYPE = 2
 LAYERS = {"none": None, "strat": None, "bl": (0.0, 1.0), "ft": (2.0, 5.0)}
 DC = 1e16                                       # molec cm-2 added in the layer
 AEROSOLS = {"maritime": 2, "urban": 3}          # -AER.WMO.Model
-WLS = [0.365, 0.38, 0.40, 0.412, 0.443, 0.47, 0.49, 0.51, 0.56]
+# centres of the 5 cm-1 CKD intervals (a wavenumber on the edge of a 250 cm-1 CKD file stops SOS-ABS,
+# ERROR_3500, e.g. 400 nm = 25000 cm-1)
+WLS = [round(1e4 / (5 * np.floor(1e4 / w / 5) + 2.5), 6) for w in (0.365, 0.38, 0.40, 0.412, 0.443, 0.47, 0.49, 0.51, 0.56)]
 SZA = [20., 40., 55., 70.]
 AOT = [0.05, 0.15, 0.4]
 ALB = [0.0, 0.03, 0.1]
@@ -95,7 +97,7 @@ def params(kind, layer, aer, wl):
 
 
 def part_file(kind, layer, aer, wl):
-    return os.path.join(WORK, f"{kind}_{layer}_{aer}_wl{wl:.3f}.nc")
+    return os.path.join(WORK, f"{kind}_{layer}_{aer}_wl{wl:.6f}.nc")
 
 
 def tasks():
@@ -115,7 +117,7 @@ def check():
         print(f"{l:6s} NO2 {gp.column(p, 'NO2'):.3e} molec cm-2 (0-1 km {gp.column({**p, 'NO2': np.where(p['alt'] <= 1.0, p['NO2'], 0)}, 'NO2'):.2e})")
     os.makedirs(CACHE, exist_ok=True)
     one = {"-ANG.Thetas": 40.0, "-AER.AOTref": 0.15, "-SURF.Alb": 0.03}
-    r = {l: sp.timed_run({**params("toa", l, "maritime", 0.443), **one}, f"443 nm {l:6s}") for l in LAYERS}
+    r = {l: sp.timed_run({**params("toa", l, "maritime", WLS[4]), **one}, f"443 nm {l:6s}") for l in LAYERS}
     full = {**BASE, "-AP.AbsProfile.Type": 2, "-AP.SpectralResol": 5.0, "-SOS.AbsModeCKD": 1,
             "-AER.WMO.Model": 2, "-SOS_Main.Wa": 0.443, **one}
     sp.timed_run(full, "443 nm Type 2, all gases")
