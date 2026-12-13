@@ -26,6 +26,7 @@ aerosols), SZA 20/40/55/70, AOT(550) 0.05 / 0.15 / 0.4, WMO maritime and WMO urb
     runjob -m 6G -n coupling-no2 -- python make_luts_no2.py run [nproc]
     python make_luts_no2.py assemble       # -> $SOS_ABS_DATA/no2/no2_coupling.nc
     python make_luts_no2.py fit            # -> eta table (csv) and summary
+    python make_luts_no2.py grs            # rho_w error of the current GRS correction (direct beam, total column)
 """
 import os
 import sys
@@ -181,12 +182,38 @@ def fit(vza=30.0, azi=90.0):
         t = X.sel(layer=["bl", "ft"]) / X.sel(layer="strat")
         rows[name] = -np.log(t) / (mm * tau_layer)
     eta = xr.Dataset(rows)
+    eta = eta.drop_vars([c for c in eta.coords if c not in eta.dims])
     eta.to_dataframe().to_csv(CSV.replace(".csv", "_full.csv"))
-    summ = eta.sel(aot550=0.15).mean("sza")
-    print("eta (mean over SZA, AOT550 0.15):")
-    print(summ.to_dataframe().unstack(["layer", "aerosol"]).round(3).to_string())
+    import pandas as pd
+    pd.set_option("display.width", 250)
+    for term in eta.data_vars:
+        print(f"\neta of {term} (SZA 40, AOT550 0.15 / 0.4):")
+        t = eta[term].sel(sza=40.0, aot550=[0.15, 0.4]).to_dataframe().unstack(["layer", "aerosol", "aot550"])[term]
+        t.index = [f"{w * 1e3:.0f}" for w in t.index]
+        print(t.round(3).to_string())
+        print(f"  range over SZA 20-70 and AOT: bl {float(eta[term].sel(layer='bl').min()):.3f}-{float(eta[term].sel(layer='bl').max()):.3f}, "
+              f"ft {float(eta[term].sel(layer='ft').min()):.3f}-{float(eta[term].sel(layer='ft').max()):.3f}")
     eta.median(["sza", "aot550", "aerosol"]).to_dataframe().to_csv(CSV)
     print(CSV)
+
+
+def grs(vza=30.0, azi=90.0, aot=0.15):
+    """rho_w error of the GRS NO2 correction: the whole TOA reflectance divided by the direct-beam transmittance of
+    the total NO2 column (layer + background), then rho_w retrieved with R0 and A of the NO2-free atmosphere."""
+    import pandas as pd
+    pd.set_option("display.width", 220)
+    ds = xr.open_dataset(NC).sel(vza=vza, method="nearest").sel(azi=azi, method="nearest")
+    tg = ds.flux_dir_tg
+    tau = (-np.log(tg / tg.sel(layer="none")) * np.cos(np.radians(tg.sza_tg))).mean("sza_tg")
+    m = 1 / np.cos(np.radians(ds.sza)) + 1 / np.cos(np.radians(vza))
+    R = ds.I_up / np.cos(np.radians(ds.sza))
+    ref = R.sel(layer="none")
+    r0, a = ref.sel(albedo=0.0), (ref.sel(albedo=0.03) - ref.sel(albedo=0.0)) / 0.03
+    e = 1e3 * ((R / np.exp(-m * tau)).sel(albedo=0.03) - r0) / a - 30.0
+    t = e.sel(layer=["strat", "bl", "ft"], aot550=aot).to_dataframe(name="e").e.unstack("wl")
+    t.columns = [f"{w * 1e3:.0f}" for w in t.columns]
+    print(f"rho_w error (x1e-3) of the GRS NO2 correction, AOT550 {aot}, VZA {vza:.0f}, azimuth {azi:.0f}:")
+    print(t.round(2).to_string())
 
 
 if __name__ == "__main__":
@@ -194,4 +221,4 @@ if __name__ == "__main__":
     if cmd == "run":
         run(int(sys.argv[2]) if len(sys.argv) > 2 else 12)
     else:
-        {"check": check, "assemble": assemble, "fit": fit}.get(cmd, lambda: sys.exit(__doc__))()
+        {"check": check, "assemble": assemble, "fit": fit, "grs": grs}.get(cmd, lambda: sys.exit(__doc__))()
