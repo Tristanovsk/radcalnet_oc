@@ -54,7 +54,7 @@ DC = 1e16                                       # molec cm-2 added in the layer
 AEROSOLS = {"maritime": 2, "urban": 3}          # -AER.WMO.Model
 # centres of the 5 cm-1 CKD intervals (a wavenumber on the edge of a 250 cm-1 CKD file stops SOS-ABS,
 # ERROR_3500, e.g. 400 nm = 25000 cm-1)
-WLS = [round(1e4 / (5 * np.floor(1e4 / w / 5) + 2.5), 6) for w in (0.365, 0.38, 0.40, 0.412, 0.443, 0.47, 0.49, 0.51, 0.56)]
+WLS = [round(float(1e4 / (5 * np.floor(1e4 / w / 5) + 2.5)), 6) for w in (0.365, 0.38, 0.40, 0.412, 0.443, 0.47, 0.49, 0.51, 0.56)]
 SZA = [20., 40., 55., 70.]
 AOT = [0.05, 0.15, 0.4]
 ALB = [0.0, 0.03, 0.1]
