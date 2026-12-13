@@ -67,13 +67,9 @@ intersphinx_mapping = {
     'xarray': ('https://docs.xarray.dev/en/stable', None),
     'pandas': ('https://pandas.pydata.org/docs', None),
     'matplotlib': ('https://matplotlib.org/stable', None),
-    # glint uncertainty and flags of radcalnet_oc.coxmunk: coxmunk.uncertainty (coxmunk >= 1.9)
+    # glint uncertainty and flags of radcalnet_oc.coxmunk: coxmunk.uncertainty (coxmunk >= 1.9.1)
     'coxmunk': ('https://coxmunk.readthedocs.io/en/latest', None),
 }
-
-# short references of the coxmunk.uncertainty docstrings (re-exported in radcalnet_oc.coxmunk): resolved in the
-# coxmunk documentation, not by intersphinx, which needs the full names
-nitpick_ignore = [('py:data', 'GLINT_FLAGS'), ('py:func', 'glint_flags'), ('py:func', 'glint_uncertain')]
 
 # labelled equations are numbered by page and cited with :eq:
 math_eqref_format = '({number})'
