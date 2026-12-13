@@ -19,6 +19,13 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - `Process.compute_sunglint`: the glint uncertainty is computed in one vectorized call over the times and the
   viewing angles.
 
+## [1.3.2] - 2026-12-13
+
+### Changed
+- `gasabs>=0.2,<0.5` (was `<0.4`): gasabs 0.4.0 (13 December 2026) adds the setting `h2o_model` of
+  `GaseousTransmittance`, whose default (`'mean_tau'`) reproduces the transmittances of gasabs 0.3 bit for bit;
+  radcalnet_oc does not set it, so its products are identical with gasabs 0.2, 0.3 and 0.4.
+
 ## [1.3.1] - 2026-12-13
 
 ### Changed
@@ -389,7 +396,8 @@ First release published on PyPI (`pip install radcalnet_oc`).
 
 - Initial version.
 
-[Unreleased]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.1.0...v1.2.0
