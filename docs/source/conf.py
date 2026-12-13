@@ -71,6 +71,10 @@ intersphinx_mapping = {
     'coxmunk': ('https://coxmunk.readthedocs.io/en/latest', None),
 }
 
+# short references of the coxmunk.uncertainty docstrings (re-exported in radcalnet_oc.coxmunk): resolved in the
+# coxmunk documentation, not by intersphinx, which needs the full names
+nitpick_ignore = [('py:data', 'GLINT_FLAGS'), ('py:func', 'glint_flags'), ('py:func', 'glint_uncertain')]
+
 # labelled equations are numbered by page and cited with :eq:
 math_eqref_format = '({number})'
 
