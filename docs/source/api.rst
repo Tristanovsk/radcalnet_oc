@@ -129,10 +129,13 @@ Sunglint
    radcalnet_oc.coxmunk.glint_angle
    radcalnet_oc.coxmunk.glint_flags
    radcalnet_oc.coxmunk.glint_uncertainty
+   radcalnet_oc.coxmunk.glint_uncertain
    radcalnet_oc.coxmunk.flag_attrs
    radcalnet_oc.coxmunk.uncertain_attrs
 
-Sunglint flags and uncertainty settings (module ``radcalnet_oc.coxmunk``):
+Sunglint flags and uncertainty settings (module ``radcalnet_oc.coxmunk``). The functions and settings of the glint
+uncertainty and of the glint flags are those of :mod:`coxmunk.uncertainty` (coxmunk >= 1.9), under their
+radcalnet_oc names; ``glint_angle`` keeps the azimuth convention of the look-up tables.
 
 .. autodata:: radcalnet_oc.coxmunk.GLINT_FLAGS
 .. autodata:: radcalnet_oc.coxmunk.GLINT_LEVELS

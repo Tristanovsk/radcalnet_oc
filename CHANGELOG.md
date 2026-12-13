@@ -7,6 +7,18 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+- The glint uncertainty and the glint flags come from the `coxmunk` package (`coxmunk.uncertainty`, coxmunk >= 1.9,
+  new dependency), where they were moved from `radcalnet_oc.coxmunk`: `glint_uncertainty`, `glint_flags`,
+  `flag_attrs`, `uncertain_attrs` and the settings (`GLINT_FLAGS`, `GLINT_LEVELS`, `GLINT_ANGLE_MIN`,
+  `GLINT_ENSEMBLE`, `WIND_UNC`, `GLINT_UNC_THRESHOLD`) keep their names in `radcalnet_oc.coxmunk`, and
+  `glint_uncertain` is added. Same values (`Rglint_unc` identical to 1e-17). `GLINT_ENSEMBLE` is now a tuple of
+  keyword dicts (the retuned mixture is the coxmunk preset `'s2_aeronet_2026'`); `(stats, kwargs)` pairs are still
+  accepted. The descriptions of `Rglint_unc` and `glint_uncertain` name the fourth member `s2_aeronet_2026`
+  instead of `cm_iso_mix`.
+- `Process.compute_sunglint`: the glint uncertainty is computed in one vectorized call over the times and the
+  viewing angles.
+
 ## [1.3.0] - 2026-12-12
 
 The gaseous absorption is in the package `gasabs` (roadmap 2027): the transmittances and the TOA simulation are

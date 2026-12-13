@@ -624,6 +624,7 @@ wavelength) marks the wavelengths where ``Rglint_unc / Rtoa_glint`` exceeds 5 %
 while the other bands of the same date may be (the low TOA signal of the water in the SWIR makes these bands the
 first flagged). On the Sentinel-2 matchups of AAOT, Galata and Section-7, the flagged bands have a median absolute
 difference two to three times larger than the kept ones (665 nm: 10.6 against 3.8 %; 865 nm: 17.3 against 9.7 %).
+The glint uncertainty and the flags are computed by :mod:`coxmunk.uncertainty` (coxmunk >= 1.9).
 
 .. note::
 

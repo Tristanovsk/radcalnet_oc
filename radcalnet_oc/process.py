@@ -602,16 +602,17 @@ class Process():
         sza, wind = self.sza.values, self.wind.values
         vza, azi = np.atleast_1d(self.vza.values), np.atleast_1d(self.azi.values)
         Rg = np.zeros((len(sza), len(vza), len(azi)))
-        Rg_unc = np.zeros_like(Rg)
         for i, (s, w) in enumerate(zip(sza, wind)):
             for j, v in enumerate(vza):
                 for k, a in enumerate(azi):
                     # Sunglint: relative azimuth 180 deg in the specular direction (180 - azi of the LUT)
                     g = coxmunk.Sunglint(float(s), float(v), 180. - float(a))
                     Rg[i, j, k] = max(g.sunglint(float(w), stats=stats, **kwargs)[0], 0.)
-                    if uncertainty:
-                        Rg_unc[i, j, k] = coxmunk.glint_uncertainty(float(s), float(v), 180. - float(a), float(w),
-                                                                    ensemble, wind_unc)[0]
+        Rg_unc = np.zeros_like(Rg)
+        if uncertainty:
+            # coxmunk.uncertainty.glint_uncertainty, vectorized over the times and the viewing angles
+            Rg_unc[...] = coxmunk.glint_uncertainty(sza[:, None, None], vza[None, :, None], 180. - azi[None, None, :],
+                                                    wind[:, None, None], ensemble, wind_unc).unc
         coords = {'time': self.sza.time.values, 'vza': vza, 'azi': azi}
         Rg = xr.DataArray(Rg, coords=coords, dims=('time', 'vza', 'azi'))
         Rg_unc = xr.DataArray(Rg_unc, coords=coords, dims=('time', 'vza', 'azi'))
@@ -661,7 +662,7 @@ class Process():
         if uncertainty:
             db['Rglint_unc'] = Rglint_unc.squeeze()
             db['Rglint_unc'].attrs = {'unit': '-', 'description': 'uncertainty of the TOA direct glint: half range of '
-                                      f'the slope statistics {[s for s, _ in ensemble]} at the wind +/- {wind_unc:g} '
+                                      f'the slope statistics {coxmunk.ensemble_names(ensemble)} at the wind +/- {wind_unc:g} '
                                       'm s-1', 'ensemble': repr(ensemble)}
             db['glint_uncertain'] = uncertain.squeeze()
             db['glint_uncertain'].attrs = coxmunk.uncertain_attrs(threshold, wind_unc, ensemble)
