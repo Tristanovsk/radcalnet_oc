@@ -103,7 +103,7 @@ class Process():
                  rrs_extension=None,
                  rayleigh_pressure=None
                  ):
-        '''
+        r'''
         :param input_db: time series of the surface measurements, :py:class:`xarray.Dataset` with a
             ``time`` dimension and the variables listed in :doc:`/usage` (``Rrs``, ``sza``,
             ``day_of_year``, ``aot550``, ``pressure``, ``tcwv``, ``tco3``, ``tcno2``...);

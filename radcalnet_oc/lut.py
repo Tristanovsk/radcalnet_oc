@@ -84,7 +84,7 @@ def open_lut(path):
 
 
 def interp_wl_loglog(da, wl, method='quadratic'):
-    '''
+    r'''
     Interpolate `da` in wavelength in log-log space: :math:`\ln y` against :math:`\ln \lambda`.
 
     The path reflectance of the TOA LUT varies roughly as a power of the wavelength between its 10 nodes; its
