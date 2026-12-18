@@ -148,7 +148,22 @@ def assemble():
                     with xr.open_dataset(os.path.join(DATA, s, f"{kind}.nc")) as ds:
                         w = [x for x, ss in wls if ss == s]
                         parts.append(ds.sel(wl=w, method="nearest").load())
-                ds = xr.concat(parts, "wl").sortby("wl")
+                # the coordinates of v2 / v3 / v5 (Gauss viewing angles, SZA) differ by float precision
+                # (< 0.01): put the sets on the coordinates of the first one (a plain concat joined them,
+                # 48 viewing angles instead of 24)
+                for c in parts[0].dims:
+                    if c == "wl":
+                        continue
+                    ref = parts[0][c].values
+                    for p in parts[1:]:
+                        if len(p[c]) != len(ref) or np.abs(p[c].values - ref).max() > 0.01:
+                            raise ValueError(f"{kind}: the sets differ in {c}")
+                    parts = [parts[0]] + [p.assign_coords({c: ref}) for p in parts[1:]]
+                gw = parts[0].get("gauss_weight")
+                parts = [p.drop_vars("gauss_weight", errors="ignore") for p in parts]
+                ds = xr.concat(parts, "wl", join="exact").sortby("wl")
+                if gw is not None:
+                    ds["gauss_weight"] = gw
             else:
                 ds = xr.combine_by_coords([xr.open_dataset(part_file(z0, w, kind)) for w, _ in wls],
                                           combine_attrs="drop")
