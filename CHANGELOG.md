@@ -19,6 +19,21 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - `Process.compute_sunglint`: the glint uncertainty is computed in one vectorized call over the times and the
   viewing angles.
 
+## [1.3.2] - 2026-12-13
+
+### Changed
+- `gasabs>=0.2,<0.5` (was `<0.4`): gasabs 0.4.0 (13 December 2026) adds the setting `h2o_model` of
+  `GaseousTransmittance`, whose default (`'mean_tau'`) reproduces the transmittances of gasabs 0.3 bit for bit;
+  radcalnet_oc does not set it, so its products are identical with gasabs 0.2, 0.3 and 0.4.
+
+## [1.3.1] - 2026-12-13
+
+### Changed
+- `gasabs>=0.2,<0.4` (was `<0.3`): gasabs 0.3.0 (PyPI, 12 December 2026) only adds `gasabs.H2OReptran` and its
+  table; the classes and tables used by radcalnet_oc are unchanged, so the transmittances and products are
+  identical with gasabs 0.2 and 0.3. radcalnet_oc can now be installed alongside packages that require gasabs 0.3
+  (hGRS 2.2 accepts `>=0.2,<0.4`).
+
 ## [1.3.0] - 2026-12-12
 
 The gaseous absorption is in the package `gasabs` (roadmap 2027): the transmittances and the TOA simulation are
@@ -381,7 +396,9 @@ First release published on PyPI (`pip install radcalnet_oc`).
 
 - Initial version.
 
-[Unreleased]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.1...v1.3.2
+[1.3.1]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.0.2...v1.1.0

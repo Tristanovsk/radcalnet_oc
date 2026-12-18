@@ -1,5 +1,5 @@
 numpy
-gasabs>=0.2,<0.3
+gasabs>=0.2,<0.5
 coxmunk>=1.9.1,<2
 scipy
 pandas>=2.0.3
