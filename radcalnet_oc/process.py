@@ -7,7 +7,6 @@ reflectance and top-of-atmosphere reflectance.
 '''
 
 import functools
-import os
 import time
 import subprocess
 from pathlib import Path
@@ -27,11 +26,12 @@ from .kernel import GAS_COUPLING, GAS_COUPLINGS, GAS_COUPLING_FILE, GAS_COUPLING
 from .kernel import ConfiguredGaseousTransmittance as GaseousTransmittance
 from .config import load_config, LUT_FILE_BACKUP
 from .lut import WIND, interp_wl_loglog
+from .water import extend_rrs
+from . import coxmunk
+
 #: pressure of the Rayleigh optical thickness of the OSOAA runs of the look-up tables (hPa): AP.MOT of the runs is the
 #: Bodhaine et al. (1999) optical thickness at 1015.2 hPa (e.g. 0.360251 at 400 nm against 0.359559 at 1013.25 hPa)
 LUT_PRESSURE = 1015.2
-from .water import extend_rrs
-from . import coxmunk
 
 logger = logging.getLogger(__name__)
 
@@ -288,7 +288,6 @@ class Process():
 
         return Tg_dir * Tdir
 
-
     def get_irradiance_transmittance(self):
         r'''
         Interpolate the total (direct + diffuse) irradiance transmittance :math:`T^{\downarrow}` at the
@@ -309,7 +308,7 @@ class Process():
         Requires the LUT to be prepared (:py:meth:`lut_preparation`). Sets the attribute ``tra_u``.
         '''
 
-        tra_u = self.lut.trans_Lu.interp(aot_ref=self.aot550)#.interp(vza=self.vza)
+        tra_u = self.lut.trans_Lu.interp(aot_ref=self.aot550)  # .interp(vza=self.vza)
         self.tra_u = tra_u.interp(wl=self.full_wl, method='quadratic')
 
     def get_downwelling_irradiance(self,
@@ -429,7 +428,8 @@ class Process():
 
         radcalnet_db['Ratm'] = Ratm.reset_coords(drop=True)
         radcalnet_db['Ratm'].attrs = {'unit': '-',
-                                      'description': 'Atmosphere (intrinsic + surface reflected) reflectance at top-of-atmosphere'}
+                                      'description': 'Atmosphere (intrinsic + surface reflected) reflectance at '
+                                                     'top-of-atmosphere'}
 
         # radcalnet_db['mu0'] = self.mu0.reset_coords(drop=True)
 
@@ -460,9 +460,9 @@ class Process():
         radcalnet_db['wind'].attrs = {'unit': 'm s-1', 'description': 'wind speed used for the sea-surface roughness'}
 
         radcalnet_db['aerosol_combination'] = self.lut.aerosol_combination
-        radcalnet_db['aerosol_combination'].attrs = {'description':
-                                                         'relative proportion of each aerosol model used for the computation',
-                                                     'models': AEROSOL_MODELS}
+        radcalnet_db['aerosol_combination'].attrs = {
+            'description': 'relative proportion of each aerosol model used for the computation',
+            'models': AEROSOL_MODELS}
         radcalnet_db['D2'] = self.D2
         # (attributes of the day of year, e.g. those of the time coordinate it was derived from, not kept)
         radcalnet_db['D2'].attrs = {'unit': '-', 'description': 'Earth-Sun distance correction factor of the '
@@ -662,8 +662,8 @@ class Process():
         if uncertainty:
             db['Rglint_unc'] = Rglint_unc.squeeze()
             db['Rglint_unc'].attrs = {'unit': '-', 'description': 'uncertainty of the TOA direct glint: half range of '
-                                      f'the slope statistics {coxmunk.ensemble_names(ensemble)} at the wind +/- {wind_unc:g} '
-                                      'm s-1', 'ensemble': repr(ensemble)}
+                                      f'the slope statistics {coxmunk.ensemble_names(ensemble)} at the wind '
+                                      f'+/- {wind_unc:g} m s-1', 'ensemble': repr(ensemble)}
             db['glint_uncertain'] = uncertain.squeeze()
             db['glint_uncertain'].attrs = coxmunk.uncertain_attrs(threshold, wind_unc, ensemble)
             db['glint_unc_rel'] = unc_rel.transpose(*fraction.dims).squeeze()
@@ -678,8 +678,9 @@ class Process():
 
     def rayleigh_pressure_correction(self):
         r"""
-        Change of the Rayleigh scattering from the pressure of the look-up tables (:math:`P_0` = 1015.2 hPa, ``LUT_PRESSURE``) to
-        the surface pressure :math:`P` of each measurement (after :py:meth:`~radcalnet_oc.lut.LUT.lut_preparation`).
+        Change of the Rayleigh scattering from the pressure of the look-up tables (:math:`P_0` = 1015.2 hPa,
+        ``LUT_PRESSURE``) to the surface pressure :math:`P` of each measurement (after
+        :py:meth:`~radcalnet_oc.lut.LUT.lut_preparation`).
 
         The Rayleigh optical thickness scales as :math:`\tau_r(P) = \tau_r(P_0)\,P/P_0`. The Rayleigh reflectance of
         the tables (molecules and sea surface, no aerosol) is a smooth function of :math:`\tau_r` at a given
@@ -718,8 +719,8 @@ class Process():
     def provenance(self):
         '''
         Settings of the simulation, written as global attributes of ``radcalnet_db``: version of the package
-        (:py:func:`package_version`), version of gasabs, O2 model, gas coupling and its coefficient table, spectral extension
-        of Rrs, solar spectrum, default wind speed and TOA look-up table (file and DOI of its Zenodo record,
+        (:py:func:`package_version`), version of gasabs, O2 model, gas coupling and its coefficient table, spectral
+        extension of Rrs, solar spectrum, default wind speed and TOA look-up table (file and DOI of its Zenodo record,
         or the light LUT of the package).
 
         :return: dict of text and number attributes (NetCDF compatible)
