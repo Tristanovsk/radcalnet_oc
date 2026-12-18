@@ -106,12 +106,43 @@ def fit_joint(data, w, term, n, seed=0):
     return ce, cs, cz, float(np.sqrt(np.mean(res.fun ** 2)))
 
 
+def evaluate_table(path, data):
+    """Error of an adopted table (rows of form ppld; ppld2 rows skipped) at each altitude, against the
+    decoupled model: the reference that the subset fits of main() can only approximate (few channels per
+    window in the set 'alt')."""
+    t = pd.read_csv(path, comment="#")
+    rows = []
+    for _, r in t[t.form == "ppld"].iterrows():
+        w, term = r.window, r.term
+        if w not in fr.WINDOWS_FULL:
+            continue
+        ce, cs = r[["c0", "c1", "c2", "c3"]].values.astype(float), r[["s0", "s1", "s2", "s3"]].values.astype(float)
+        for z0, (eff, a) in data.items():
+            if cp.window(eff["T"].Tatm, w).sizes["wl"] == 0:
+                continue
+            t0 = cp.window(eff["T"].Tg_m0 if term == "Ed" else eff["T"].Tg_m, w)
+            for name, x in (("table", model_t(eff, a, w, term, ce, cs)), ("decoupled", t0)):
+                rows.append({"window": w, "term": term, "z0": z0, "model": name,
+                             **stats(error(eff, x, w, term))})
+    out = pd.DataFrame(rows)
+    p = out[out.model == "table"].pivot_table(index=["window", "term"], columns="z0", values="rms") * 1e3
+    print(f"rms (1e-3) of {os.path.basename(path)} per surface altitude (km):")
+    print(p.round(2).to_string())
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=20000)
+    ap.add_argument("--table", help="only evaluate this adopted table at each altitude (e.g. "
+                                    "gas_coupling_ppld_full_v6.csv); writes <table>_alt_eval.csv")
     args = ap.parse_args()
     fr.use_full_windows()
     data = {z0: load(z0) for z0 in Z0}
+    if args.table:
+        out = evaluate_table(args.table, data)
+        out.to_csv(os.path.splitext(args.table)[0] + "_alt_eval.csv", index=False, float_format="%.6g")
+        return
     windows = [w for w in fr.WINDOWS_FULL if (data[0.0][0]["window"] == w).sum() > 0]
     rows, table = [], []
     for w in windows:
