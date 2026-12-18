@@ -19,6 +19,13 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - `Process.compute_sunglint`: the glint uncertainty is computed in one vectorized call over the times and the
   viewing angles.
 
+### Fixed
+- `coxmunk.Sunglint`, directional statistics `'cm_dir'` and `'bh2006'`: Gram-Charlier density of Munk (2009) Eq. 2
+  with the coefficients of Cox and Munk and Bréon and Henriot (first index crosswind): the upwind and crosswind
+  peakedness `c04` and `c40` were on the wrong axes and the `c30` skewness term had the wrong sign (the glitter
+  shifted upwind). Same density as coxmunk 1.10.0. The products are unchanged: they use the isotropic
+  `'cm_iso_mix'` and an isotropic uncertainty ensemble. The unused Cox and Munk (1956) branch (`if False`) is removed.
+
 ## [1.3.2] - 2026-12-13
 
 ### Changed

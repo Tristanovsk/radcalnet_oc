@@ -188,32 +188,22 @@ class Sunglint:
             z_up = np.cos(wazi) * zx + np.sin(wazi) * zy
             z_cr = -np.sin(wazi) * zx + np.cos(wazi) * zy
 
-            if False:
-                # convention from Cox & Munk, 1956, and Breon & Henriot, 2006
-                eta = z_up / s_up
-                xi = z_cr / s_cr
-
-                Pdist_ = (np.exp(-5e-1 * (xi ** 2 + eta ** 2)) / (2. * np.pi * s_cr * s_up) *
-                          (1. -
-                           c21 * (xi ** 2 - 1.) * eta / 2. -
-                           c03 * (eta ** 3 - 3. * eta) / 6. +
-                           c40 * (xi ** 4 - 6. * xi ** 2 + 3.) / 24. +
-                           c04 * (eta ** 4 - 6. * eta ** 2 + 3.) / 24. +
-                           c22 * (xi ** 2 - 1.) * (eta ** 2 - 1.) / 4.))
-
-            else:
-                # convention from Munk 2009
-                eta = z_cr / s_cr
-                xi = z_up / s_up
-                c12 = -c21
-                c30 = -c03
-                Pdist_ = (np.exp(-(xi ** 2 + eta ** 2) / 2) / (2. * np.pi * s_cr * s_up) *
-                          (1. +
-                           c12 * xi * (1 - eta ** 2) / 2 -
-                           c30 * xi * (3 - xi ** 2) / 6. +
-                           c40 * (3 - 6 * xi ** 2 + xi ** 4) / 24. +
-                           c22 * (1 - xi ** 2) * (1 - eta ** 2) / 4. +
-                           c04 * (3 - 6. * eta ** 2 + eta ** 4) / 24.))
+            # Gram-Charlier expansion, Munk (2009) Eq. 2: xi = z_up / s_up, slope along the downwind direction
+            # (Munk's x), eta crosswind. The coefficients are in the convention of Cox and Munk (1956) and Breon
+            # and Henriot (2006), first index crosswind: c12 = -c21, c30 = -c03, and the upwind peakedness c04
+            # multiplies the polynomial in xi, the crosswind c40 the one in eta (Munk 2009, Eq. 9; as coxmunk
+            # 1.10.0). <xi^3> = -c30 = c03 < 0: the glitter shifts downwind.
+            eta = z_cr / s_cr
+            xi = z_up / s_up
+            c12 = -c21
+            c30 = -c03
+            Pdist_ = (np.exp(-(xi ** 2 + eta ** 2) / 2) / (2. * np.pi * s_cr * s_up) *
+                      (1. +
+                       c12 * xi * (1 - eta ** 2) / 2 +
+                       c30 * xi * (3 - xi ** 2) / 6. +
+                       c04 * (3 - 6 * xi ** 2 + xi ** 4) / 24. +
+                       c22 * (1 - xi ** 2) * (1 - eta ** 2) / 4. +
+                       c40 * (3 - 6. * eta ** 2 + eta ** 4) / 24.))
 
         # ---------------------------------------------------------------------*
         #                    Rotation in the reference plane
