@@ -4,10 +4,7 @@ Atmospheric components of the simulation: aerosol model retrieval and miscellane
 ``gasabs`` (moved from this module in radcalnet_oc 1.3); their former names here are deprecated aliases.
 '''
 
-
-
-import os, sys
-from importlib.resources import files
+import os
 
 import numpy as np
 import xarray as xr
@@ -122,7 +119,6 @@ class Aerosol:
                                   naot_lut_all.sel(model="MACL_rh70"),
                                   naot_lut_all.sel(model="WASO_rh0")])
 
-
     def func_aero(self, fcoef, n_aot):
         '''
         Normalized AOT spectrum of a mixture of the three aerosol models.
@@ -160,7 +156,6 @@ class Aerosol:
         (``settings: aerosol_models``) as ``model`` coordinate.
         '''
 
-
         xarr = []
         for time, naot in self.naot_db.groupby('time'):
             naot = naot.squeeze()
@@ -175,10 +170,10 @@ class Aerosol:
         xarr = np.array(xarr)
 
         self.model_db = xr.Dataset(data_vars=dict(aerosol_combination=(['time', 'model'], xarr[:, 1:-1].astype(float)),
-                                          cost=('time', xarr[:, -1].astype(float)),
-                                          ),
-                           coords={'time': xarr[:, 0],
-                                   'model': AEROSOL_MODELS})
+                                                  cost=('time', xarr[:, -1].astype(float)),
+                                                  ),
+                                   coords={'time': xarr[:, 0],
+                                           'model': AEROSOL_MODELS})
 
 
 class CamsParams:
@@ -247,8 +242,8 @@ class Misc:
         :return: correction factor, to multiply the solar irradiance at mean Earth-Sun distance by
         '''
         theta = 2. * np.pi * dayofyear / 365
-        d2 = 1.00011 + 0.034221 * np.cos(theta) + 0.00128 * np.sin(theta) + \
-             0.000719 * np.cos(2 * theta) + 0.000077 * np.sin(2 * theta)
+        d2 = (1.00011 + 0.034221 * np.cos(theta) + 0.00128 * np.sin(theta) +
+              0.000719 * np.cos(2 * theta) + 0.000077 * np.sin(2 * theta))
         return d2
 
 

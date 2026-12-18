@@ -12,9 +12,6 @@ import os
 import pandas as pd
 import numpy as np
 import xarray as xr
-import re
-import datetime as dt
-from scipy.interpolate import interp1d
 from importlib.resources import files
 
 # ------------------------------------
@@ -158,8 +155,6 @@ class Aeronet:
         import aeronet_oc_db
         return aeronet_oc_db.open_site(site, level, legacy_names=legacy_names)
 
-
-
     def read_aeronet_ocv3(self,
                           ifile,
                           skiprows=8,
@@ -266,7 +261,7 @@ class Aeronet:
         :return: :py:class:`pandas.DataFrame` indexed by time; the exact wavelengths are converted to nm
         '''
         ifile = self.file
-        df = pd.read_csv(ifile, skiprows=skiprows, nrows=1,encoding=encoding)  # read just first line for columns
+        df = pd.read_csv(ifile, skiprows=skiprows, nrows=1, encoding=encoding)  # read just first line for columns
         columns = df.columns.tolist()  # get the columns
         cols_to_use = columns[:len(columns) - 1]  # drop the last one
         df = pd.read_csv(ifile,

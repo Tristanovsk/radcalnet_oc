@@ -8,14 +8,15 @@ The version history is given in CHANGELOG.md (History page of the documentation)
 __package__ = 'radcalnet_oc'
 __version__ = '1.3.2'
 
-from .lut import LUT, AuxData, SolarIrradiance, Spectral
-from .kernel import Aerosol, Misc, Radiometry
-from .process import Process
-from .aeronet_oc import Aeronet
-from .coxmunk import Sunglint, GLINT_FLAGS, glint_flags, glint_angle
-from .uncertainty import uncertainty_budget, INPUT_UNC
+# public API, re-exported from the submodules
+from .lut import LUT, AuxData, SolarIrradiance, Spectral  # noqa: F401
+from .kernel import Aerosol, Misc, Radiometry  # noqa: F401
+from .process import Process  # noqa: F401
+from .aeronet_oc import Aeronet  # noqa: F401
+from .coxmunk import Sunglint, GLINT_FLAGS, glint_flags, glint_angle  # noqa: F401
+from .uncertainty import uncertainty_budget, INPUT_UNC  # noqa: F401
 
-from .log import set_logging
+from .log import set_logging  # noqa: F401
 
 
 def __getattr__(name):

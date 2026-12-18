@@ -110,7 +110,6 @@ class Sunglint:
             station (scripts/s2_toa_matchup/glint_tail_fit.py --core-wind)
         :return: ``[I, Q, U, V]``, Stokes components of the sunglint reflectance (by default)
         '''
-        sza = self.sza
         vza = self.vza
         azi = self.azi
         wazi = (wazi) * np.pi / 180.
@@ -166,7 +165,7 @@ class Sunglint:
             # directional statistics averaged over the wind directions)
             Pdist_ = 1. / (np.pi * sigma2) * np.exp(- np.tan(thetaN) ** 2 / sigma2)
 
-            z_up,z_cr=zx,zy
+            z_up, z_cr = zx, zy
         elif stats == 'cm_iso_t':
             # 2-D Student t of total mean square slope sigma2 (scale s2 per axis, variance s2 nu / (nu - 2) =
             # sigma2 / 2): same mean square slope as Cox and Munk, lower peak and power-law tail
@@ -194,13 +193,13 @@ class Sunglint:
                 eta = z_up / s_up
                 xi = z_cr / s_cr
 
-                Pdist_ = np.exp(-5e-1 * (xi ** 2 + eta ** 2)) / (2. * np.pi * s_cr * s_up) * \
-                         (1. -
-                          c21 * (xi ** 2 - 1.) * eta / 2. -
-                          c03 * (eta ** 3 - 3. * eta) / 6. +
-                          c40 * (xi ** 4 - 6. * eta ** 2 + 3.) / 24. +
-                          c04 * (eta ** 4 - 6. * eta ** 2 + 3.) / 24. +
-                          c22 * (xi ** 2 - 1.) * (eta ** 2 - 1.) / 4.)
+                Pdist_ = (np.exp(-5e-1 * (xi ** 2 + eta ** 2)) / (2. * np.pi * s_cr * s_up) *
+                          (1. -
+                           c21 * (xi ** 2 - 1.) * eta / 2. -
+                           c03 * (eta ** 3 - 3. * eta) / 6. +
+                           c40 * (xi ** 4 - 6. * eta ** 2 + 3.) / 24. +
+                           c04 * (eta ** 4 - 6. * eta ** 2 + 3.) / 24. +
+                           c22 * (xi ** 2 - 1.) * (eta ** 2 - 1.) / 4.))
 
             else:
                 # convention from Munk 2009
@@ -208,13 +207,13 @@ class Sunglint:
                 xi = z_up / s_up
                 c12 = -c21
                 c30 = -c03
-                Pdist_ = np.exp(-(xi ** 2 + eta ** 2) / 2) / (2. * np.pi* s_cr * s_up) * \
-                         (1. +
-                          c12 * xi * (1 - eta ** 2) / 2 -
-                          c30 * xi * (3 - xi ** 2) / 6. +
-                          c40 * (3 - 6 * xi ** 2 + xi ** 4) / 24. +
-                          c22 * (1 - xi ** 2) * (1 - eta ** 2) / 4. +
-                          c04 * (3 - 6. * eta ** 2 + eta ** 4) / 24.)
+                Pdist_ = (np.exp(-(xi ** 2 + eta ** 2) / 2) / (2. * np.pi * s_cr * s_up) *
+                          (1. +
+                           c12 * xi * (1 - eta ** 2) / 2 -
+                           c30 * xi * (3 - xi ** 2) / 6. +
+                           c40 * (3 - 6 * xi ** 2 + xi ** 4) / 24. +
+                           c22 * (1 - xi ** 2) * (1 - eta ** 2) / 4. +
+                           c04 * (3 - 6. * eta ** 2 + eta ** 4) / 24.))
 
         # ---------------------------------------------------------------------*
         #                    Rotation in the reference plane
@@ -279,15 +278,15 @@ class Sunglint:
         Uglint = Rf[2, 0] * Pdist
         Vglint = Rf[3, 0] * Pdist
         # if Iglint < 0:
-        #    print(vza*180/np.pi,azi*180/np.pi,Pdist_, np.exp(-5e-1 * (xi ** 2 + eta ** 2)) / (2. * np.pi * s_cr * s_up))
-
+        #    print(vza*180/np.pi, azi*180/np.pi, Pdist_,
+        #          np.exp(-5e-1 * (xi ** 2 + eta ** 2)) / (2. * np.pi * s_cr * s_up))
 
         if slope == "check":
-            return [Rf[0, 0],Rf[1, 0],Rf[2, 0],Rf[3, 0], Pdist_,np.cos(thetaN),SH]
+            return [Rf[0, 0], Rf[1, 0], Rf[2, 0], Rf[3, 0], Pdist_, np.cos(thetaN), SH]
         elif slope:
-            return [z_up, z_cr, Rf[0, 0],Pdist_]
+            return [z_up, z_cr, Rf[0, 0], Pdist_]
         else:
-            return [Iglint, Qglint, Uglint,Vglint]  # ,Rf
+            return [Iglint, Qglint, Uglint, Vglint]  # ,Rf
 
     def atmo_trans(self, tau, sza, Iglint):
         # ---------------------------------------------------------------------*

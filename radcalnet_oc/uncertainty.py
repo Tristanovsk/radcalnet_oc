@@ -167,9 +167,13 @@ def uncertainty_budget(process, inputs=None, glint=True, Rrs_name='Rrs', model=T
     for name, u in terms.items():
         u = u.transpose(*[d for d in db.Rtoa.dims if d in u.dims])
         db[f'u_{name}'] = u
-        db[f'u_{name}'].attrs = {'unit': '-', 'description': f'standard uncertainty of the TOA reflectance due to '
-                                 f'{name}' + (f' ({inputs[name][1]:g} {"relative" if inputs[name][0] == "rel" else "absolute"})'
-                                              if name in inputs else MODEL_DESCRIPTION.get(name, ''))}
+        if name in inputs:
+            kind = 'relative' if inputs[name][0] == 'rel' else 'absolute'
+            detail = f' ({inputs[name][1]:g} {kind})'
+        else:
+            detail = MODEL_DESCRIPTION.get(name, '')
+        db[f'u_{name}'].attrs = {'unit': '-',
+                                 'description': f'standard uncertainty of the TOA reflectance due to {name}{detail}'}
         total = u ** 2 if total is None else total + u ** 2
     db['u_total'] = np.sqrt(total)
     db['u_total'].attrs = {'unit': '-', 'description': 'combined standard uncertainty of the TOA reflectance '
