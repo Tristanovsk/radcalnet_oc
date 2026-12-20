@@ -7,6 +7,12 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-20
+
+The values of the products are unchanged (`Rtoa`, and the direct glint and its uncertainty of the isotropic
+`'cm_iso_mix'` statistics; the whitecaps are computed only on request); the descriptions of `Rglint_unc` and
+`glint_uncertain` name the fourth member of the glint ensemble `s2_aeronet_2026`.
+
 ### Added
 - Whitecaps: `Process.compute_whitecaps(model='dierssen2019')` (or `Process.execute(whitecaps=...)`) adds the
   reflectance of the foam, absent from the look-up tables: `whitecap_coverage` (2.95e-6 U^3.52, Monahan and
@@ -20,17 +26,16 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   computed.
 
 ### Changed
-- The glint uncertainty and the glint flags come from the `coxmunk` package (`coxmunk.uncertainty`, coxmunk >= 1.9.1,
-  new dependency), where they were moved from `radcalnet_oc.coxmunk`: `glint_uncertainty`, `glint_flags`,
-  `flag_attrs`, `uncertain_attrs` and the settings (`GLINT_FLAGS`, `GLINT_LEVELS`, `GLINT_ANGLE_MIN`,
-  `GLINT_ENSEMBLE`, `WIND_UNC`, `GLINT_UNC_THRESHOLD`) keep their names in `radcalnet_oc.coxmunk`, and
+- The glint uncertainty and the glint flags come from the `coxmunk` package (`coxmunk.uncertainty`, new dependency,
+  coxmunk >= 1.11.0 for the foam model `coxmunk.foam`), where they were moved from `radcalnet_oc.coxmunk`:
+  `glint_uncertainty`, `glint_flags`, `flag_attrs`, `uncertain_attrs` and the settings (`GLINT_FLAGS`,
+  `GLINT_LEVELS`, `GLINT_ANGLE_MIN`, `GLINT_ENSEMBLE`, `WIND_UNC`, `GLINT_UNC_THRESHOLD`) keep their names in `radcalnet_oc.coxmunk`, and
   `glint_uncertain` is added. Same values (`Rglint_unc` identical to 1e-17). `GLINT_ENSEMBLE` is now a tuple of
   keyword dicts (the retuned mixture is the coxmunk preset `'s2_aeronet_2026'`); `(stats, kwargs)` pairs are still
   accepted. The descriptions of `Rglint_unc` and `glint_uncertain` name the fourth member `s2_aeronet_2026`
   instead of `cm_iso_mix`.
 - `Process.compute_sunglint`: the glint uncertainty is computed in one vectorized call over the times and the
   viewing angles.
-- coxmunk >= 1.11.0 (whitecap foam model `coxmunk.foam`).
 - `scripts/s2_toa_matchup/residual_budget.py`: spectral factor of the foam from `coxmunk.foam` (Dierssen 2019) at
   the band centres: 1.01, 1.00, 0.90, 0.64, 0.13 and 0.064 at 443, 560, 665, 865, 1610 and 2190 nm, instead of
   1, 1, 0.889, 0.645, 0.15 and 0.10 (Frouin et al. 1996 / SeaDAS); the whitecaps of B11 and B12 are 16 and 36 %
@@ -420,7 +425,8 @@ First release published on PyPI (`pip install radcalnet_oc`).
 
 - Initial version.
 
-[Unreleased]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.2...HEAD
+[Unreleased]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.2.0...v1.3.0

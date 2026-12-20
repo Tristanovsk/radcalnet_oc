@@ -6,7 +6,7 @@ The version history is given in CHANGELOG.md (History page of the documentation)
 '''
 
 __package__ = 'radcalnet_oc'
-__version__ = '1.3.2'
+__version__ = '1.4.0'
 
 # public API, re-exported from the submodules
 from .lut import LUT, AuxData, SolarIrradiance, Spectral  # noqa: F401
