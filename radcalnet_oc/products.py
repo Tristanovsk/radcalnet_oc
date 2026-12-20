@@ -96,6 +96,11 @@ def simulate_month(records, reconstruction, glint_stats='cm_iso_mix', vza=None, 
     if records.sizes['time'] < 2:
         return (None, None) if return_process else None
     hyp = reconstruction.reconstruct(records.Rrs_Lwn, records.sza_aeronet, chl=records.chl)
+    failed = ~hyp.success
+    nfit, nskip = int((failed & hyp.rmsd.notnull()).sum()), int((failed & hyp.rmsd.isnull()).sum())
+    if nfit or nskip:
+        logger.info(f'{nfit + nskip} of {hyp.sizes["time"]} measurement(s) dropped: invRrs fit not converged '
+                    f'({nfit}), or not fitted (too few bands or sun too low: {nskip})')
     hyp = hyp.where(hyp.success, drop=True)
     if hyp.sizes['time'] < 2:  # radcalnet_oc.Process squeezes a time dimension of size 1
         return (None, None) if return_process else None

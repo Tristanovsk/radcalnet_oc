@@ -7,6 +7,14 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+The values of the products are unchanged.
+
+### Fixed
+
+- `Reconstruction.reconstruct`: the warning on the fits stopped by `max_nfev` said "last values kept"; it now says
+  that the values of the last iteration are returned with `success=False`. `products.simulate_month` drops these
+  measurements and those not fitted (too few bands, sun too low), and now logs how many of each (INFO).
+
 ## [1.4.0] - 2026-12-20
 
 The values of the products are unchanged (`Rtoa`, and the direct glint and its uncertainty of the isotropic
