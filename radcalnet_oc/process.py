@@ -714,8 +714,9 @@ class Process():
         :param model: spectral factor of the foam, ``'dierssen2019'`` (default, 300--2500 nm) or ``'frouin1996'``
             (up to 1650 nm, NaN beyond)
         :param r_vis: effective reflectance of the foam in the visible (default 0.22, Koepke 1984)
-        :param coverage_unc: relative standard uncertainty of the coverage (default :data:`~radcalnet_oc.process.WHITECAP_UNC`, 1: its
-            scatter at a given wind is of the order of the coverage, Gordon and Wang 1994)
+        :param coverage_unc: relative standard uncertainty of the coverage
+            (default :data:`~radcalnet_oc.process.WHITECAP_UNC`, 1: its scatter at a given wind is of the order of
+            the coverage, Gordon and Wang 1994)
         '''
         if model not in FOAM_MODELS:
             raise ValueError(f'unknown foam model {model!r}, available: {FOAM_MODELS}')
