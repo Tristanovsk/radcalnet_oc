@@ -67,6 +67,8 @@ intersphinx_mapping = {
     'xarray': ('https://docs.xarray.dev/en/stable', None),
     'pandas': ('https://pandas.pydata.org/docs', None),
     'matplotlib': ('https://matplotlib.org/stable', None),
+    # glint uncertainty and flags of radcalnet_oc.coxmunk: coxmunk.uncertainty (coxmunk >= 1.9.1)
+    'coxmunk': ('https://coxmunk.readthedocs.io/en/latest', None),
 }
 
 # labelled equations are numbered by page and cited with :eq:

@@ -11,8 +11,8 @@ The settings are read from, in increasing order of priority:
 3. the ``RADCALNET_OC_DATA_ROOT`` environment variable, which overrides ``path: lutdata``.
 
 If ``lutdata`` is not set (``null``), the TOA LUT is read from the default folder of the user data,
-:py:func:`~radcalnet_oc.config.default_data_root` (``~/.local/share/radcalnet_oc/lut`` on Linux). The TOA LUT is the one of
-GRS (same Zenodo record): a GRS LUT folder can be used as ``lutdata``.
+:py:func:`~radcalnet_oc.config.default_data_root` (``~/.local/share/radcalnet_oc/lut`` on Linux). The TOA LUT is the
+one of GRS (same Zenodo record): a GRS LUT folder can be used as ``lutdata``.
 
 The user file only needs the keys that differ from the defaults, e.g.::
 
@@ -23,9 +23,9 @@ Create it with ``radcalnet_oc_config --init /path/to/lut``, download the TOA LUT
 ``radcalnet_oc_config --download`` and run ``radcalnet_oc_config`` to print the configuration in use
 and check the LUT.
 
-The missing TOA LUT is also downloaded automatically when the LUTs are loaded (:py:func:`~radcalnet_oc.config.ensure_toa_lut`),
-unless ``zenodo: auto_download: false`` or ``RADCALNET_OC_NO_DOWNLOAD=1``; without it, the light LUT of
-the package is used, with a lower accuracy.
+The missing TOA LUT is also downloaded automatically when the LUTs are loaded
+(:py:func:`~radcalnet_oc.config.ensure_toa_lut`), unless ``zenodo: auto_download: false`` or
+``RADCALNET_OC_NO_DOWNLOAD=1``; without it, the light LUT of the package is used, with a lower accuracy.
 '''
 
 import argparse

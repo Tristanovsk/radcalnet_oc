@@ -252,8 +252,8 @@ class Reconstruction:
 
 def reconstruct_rrs(Rrs, sza, chl=None, band_dim='wl', **kwargs):
     '''
-    Hyperspectral reconstruction of multispectral remote-sensing reflectances (see :py:class:`~radcalnet_oc.reconstruction.Reconstruction`,
-    which takes ``kwargs``).
+    Hyperspectral reconstruction of multispectral remote-sensing reflectances (see
+    :py:class:`~radcalnet_oc.reconstruction.Reconstruction`, which takes ``kwargs``).
 
     :return: :py:class:`xarray.Dataset` of :py:meth:`Reconstruction.reconstruct`
     '''

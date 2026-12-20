@@ -624,6 +624,7 @@ wavelength) marks the wavelengths where ``Rglint_unc / Rtoa_glint`` exceeds 5 %
 while the other bands of the same date may be (the low TOA signal of the water in the SWIR makes these bands the
 first flagged). On the Sentinel-2 matchups of AAOT, Galata and Section-7, the flagged bands have a median absolute
 difference two to three times larger than the kept ones (665 nm: 10.6 against 3.8 %; 865 nm: 17.3 against 9.7 %).
+The glint uncertainty and the flags are computed by :mod:`coxmunk.uncertainty` (coxmunk >= 1.9).
 
 .. note::
 
@@ -807,6 +808,40 @@ Finally, the Stokes vector of the sunglint reflectance is
    = \frac{\pi\, S\, p(z_{up}, z_{cr})}{4\,\mu_0\,\mu_v\,\cos^4\theta_n}\;
    \mathbf{R}\begin{pmatrix} 1 \\ 0 \\ 0 \\ 0 \end{pmatrix}.
 
+Whitecaps
+---------
+
+Implemented in :py:meth:`~radcalnet_oc.process.Process.compute_whitecaps` (or
+``Process.execute(whitecaps='dierssen2019')``), with the foam model of :mod:`coxmunk.foam` (coxmunk >= 1.11). The
+look-up tables (OSOAA) have no foam. The breaking waves cover the fraction
+
+.. math::
+   :label: whitecap_coverage
+
+   f_f = 2.95\times10^{-6}\, U^{3.52}
+
+of the sea surface (Monahan and O'Muircheartaigh, 1980), wind :math:`U` of each measurement, with the effective
+reflectance :math:`R_{wc}(\lambda) = 0.22\, a_{wc}(\lambda)` (Koepke, 1984), :math:`a_{wc}` being the foam
+reflectance relative to 550 nm. The water in and around the bubbles absorbs the near infrared and the SWIR:
+``'dierssen2019'`` (default) is the polynomial of Dierssen (2019) in the logarithm of the absorption coefficient of
+water (0.90 at 665 nm, 0.64 at 865 nm, 0.13 at 1610 nm and 0.064 at 2190 nm), ``'frouin1996'`` the measurements of
+Frouin et al. (1996), up to 1650 nm. The foam is a Lambertian reflector at the surface, attenuated as the
+water-leaving term (Gordon and Wang, 1994):
+
+.. math::
+   :label: whitecaps
+
+   R_{wc}^{TOA}(\lambda) = T_g\, t_d(\theta_0)\, t_u(\theta_v)\, f_f\, R_{wc}(\lambda).
+
+``Rwhitecaps`` is not included in ``Rtoa`` nor in ``Rtoa_glint``. At 10 m s\ :sup:`-1` (:math:`f_f` = 0.98 %)
+the foam reflectance at the surface is :math:`2.2\times10^{-3}` in the visible, :math:`1.4\times10^{-3}` at 865 nm
+and :math:`1.4\times10^{-4}` at 2190 nm; at 15 m s\ :sup:`-1` (4.1 %), about four times more. Its uncertainty
+``Rwhitecaps_unc`` is dominated by the coverage, whose scatter at a given wind is of the order of :math:`f_f` itself
+(Gordon and Wang, 1994): 100 % by default (:data:`~radcalnet_oc.process.WHITECAP_UNC`). The water hidden by the
+foam and the sky light reflected by the foam are neglected. The whitecaps against the glint, per band and azimuth,
+are compared in the research tutorial of coxmunk, `whitecap_foam
+<https://coxmunk.readthedocs.io/en/latest/tutorials/research/whitecap_foam.html>`_.
+
 .. _spectral_convolution:
 
 Uncertainty budget
@@ -814,7 +849,8 @@ Uncertainty budget
 
 Implemented in :py:func:`~radcalnet_oc.uncertainty.uncertainty_budget`, after
 :py:meth:`~radcalnet_oc.process.Process.execute` (and
-:py:meth:`~radcalnet_oc.process.Process.compute_sunglint` for the glint term). The standard uncertainty of each input
+:py:meth:`~radcalnet_oc.process.Process.compute_sunglint` for the glint term,
+:py:meth:`~radcalnet_oc.process.Process.compute_whitecaps` for the whitecap term). The standard uncertainty of each input
 :math:`x_i` is propagated to the TOA reflectance by central differences through the full simulation, the aerosol
 mixture of the nominal simulation being kept:
 
@@ -823,8 +859,9 @@ mixture of the nominal simulation being kept:
 
    u_i(\lambda) = \frac{|R_{toa}(x_i + u(x_i)) - R_{toa}(x_i - u(x_i))|}{2},
 
-and the uncertainty of the direct glint ``Rglint_unc`` (`Sunglint`_) and the model gap :math:`u_{model}` are
-added as model terms. The terms are assumed independent:
+and the uncertainty of the direct glint ``Rglint_unc`` (`Sunglint`_), the uncertainty of the whitecaps
+``Rwhitecaps_unc`` (`Whitecaps`_, when computed) and the model gap :math:`u_{model}` are added as model terms (the
+model gap was derived from simulations without whitecaps, so that the last two partly overlap at high wind). The terms are assumed independent:
 
 .. math::
    :label: u_total
@@ -911,6 +948,13 @@ References
   depth calculations. *J. Atmos. Ocean. Tech.*, 16, 1854--1861.
 - Gordon, H. R., Brown, O. B., Evans, R. H., Brown, J. W., Smith, R. C., Baker, K. S., & Clark, D. K.
   (1988). A semianalytic radiance model of ocean color. *J. Geophys. Res.*, 93(D9), 10909--10924.
+- Dierssen, H. M. (2019). Hyperspectral measurements, parameterizations, and atmospheric correction of whitecaps
+  and foam from visible to shortwave infrared for ocean color remote sensing. *Front. Earth Sci.*, 7, 14.
+- Frouin, R., Schwindling, M., & Deschamps, P.-Y. (1996). Spectral reflectance of sea foam in the visible and
+  near-infrared: in situ measurements and remote sensing implications. *J. Geophys. Res.*, 101(C6), 14361--14371.
+- Gordon, H. R., & Wang, M. (1994). Influence of oceanic whitecaps on atmospheric correction of ocean-color
+  sensors. *Appl. Opt.*, 33(33), 7754--7763.
+- Koepke, P. (1984). Effective reflectance of oceanic whitecaps. *Appl. Opt.*, 23(11), 1816--1824.
 - Kou, L., Labrie, D., & Chylek, P. (1993). Refractive indices of water and ice in the 0.65- to
   2.5-µm spectral range. *Appl. Opt.*, 32(19), 3531--3540.
 - Lee, Z., Carder, K. L., & Arnone, R. A. (2002). Deriving inherent optical properties from water color:
@@ -923,6 +967,8 @@ References
   *Geophys. Res. Lett.*, 48(12), e2020GL091709.
 - Cox, C., & Munk, W. (1954). Measurement of the roughness of the sea surface from photographs
   of the sun's glitter. *J. Opt. Soc. Am.*, 44(11), 838--850.
+- Monahan, E. C., & O'Muircheartaigh, I. (1980). Optimal power-law description of oceanic whitecap coverage
+  dependence on wind speed. *J. Phys. Oceanogr.*, 10(12), 2094--2099.
 - Munk, W. (2009). An inconvenient sea truth: spread, steepness, and skewness of surface slopes.
   *Annu. Rev. Mar. Sci.*, 1, 377--415.
 - Ross, V., & Dion, D. (2007). Sea surface slope statistics derived from Sun glint radiance

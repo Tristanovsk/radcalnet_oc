@@ -46,6 +46,7 @@ LOWER_BOUND = {'aot550': 0., 'tcwv': 0., 'tco3': 0., 'wind': 0., 'Rrs': 0.}
 
 
 MODEL_DESCRIPTION = {'glint': ' (ensemble of slope statistics and wind)',
+                     'whitecaps': ' (scatter of the whitecap coverage at a given wind)',
                      'model': ' gap per sunglint level and sun zenith angle (Sentinel-2 matchups, model_uncertainty)'}
 
 
@@ -109,7 +110,7 @@ def model_uncertainty(db, table=MODEL_UNC_FILE):
                         dims=flags.dims + ('wl',))
 
 
-def uncertainty_budget(process, inputs=None, glint=True, Rrs_name='Rrs', model=True):
+def uncertainty_budget(process, inputs=None, glint=True, Rrs_name='Rrs', model=True, whitecaps=True):
     '''
     Uncertainty budget of the TOA reflectance of a :py:class:`~radcalnet_oc.process.Process` already executed.
 
@@ -117,7 +118,10 @@ def uncertainty_budget(process, inputs=None, glint=True, Rrs_name='Rrs', model=T
     standard uncertainty (other inputs and aerosol mixture unchanged) and ``u_<input> = |Rtoa(+) - Rtoa(-)| / 2``.
     With ``glint`` and if :py:meth:`~radcalnet_oc.process.Process.compute_sunglint` was run, ``u_glint`` is
     ``Rglint_unc`` (half range of the plausible slope statistics, treated as a standard uncertainty: on the
-    Sentinel-2 matchups, twice its value covers 61--77 % of the glint residuals). The total
+    Sentinel-2 matchups, twice its value covers 61--77 % of the glint residuals). With ``whitecaps`` and if
+    :py:meth:`~radcalnet_oc.process.Process.compute_whitecaps` was run, ``u_whitecaps`` is ``Rwhitecaps_unc``
+    (the model gap ``u_model`` was derived from matchups simulated without the whitecaps, so that the two terms
+    partly overlap at high wind). The total
     ``u_total = sqrt(sum u_i^2)`` assumes independent terms; ``u_total_rel`` is relative to the TOA reflectance
     (with the direct glint when computed).
 
@@ -125,6 +129,7 @@ def uncertainty_budget(process, inputs=None, glint=True, Rrs_name='Rrs', model=T
     :param inputs: standard uncertainties of the inputs, ``{name: (kind, value)}`` (default :data:`INPUT_UNC`);
         inputs absent from the input dataset are skipped (e.g. ``wind``, then the default wind is perturbed)
     :param glint: include the uncertainty of the direct glint
+    :param whitecaps: include the uncertainty of the whitecaps
     :param model: include the model gap per sunglint level and sun zenith angle (:py:func:`model_uncertainty`,
         ``u_model``), if :py:meth:`~radcalnet_oc.process.Process.compute_sunglint` was run
     :param Rrs_name: name of the remote-sensing reflectance in the input dataset
@@ -161,15 +166,21 @@ def uncertainty_budget(process, inputs=None, glint=True, Rrs_name='Rrs', model=T
 
     if glint and 'Rglint_unc' in db:
         terms['glint'] = db.Rglint_unc
+    if whitecaps and 'Rwhitecaps_unc' in db:
+        terms['whitecaps'] = db.Rwhitecaps_unc
     if model and 'glint_flags' in db:
         terms['model'] = model_uncertainty(db).reset_coords(drop=True)
     total = None
     for name, u in terms.items():
         u = u.transpose(*[d for d in db.Rtoa.dims if d in u.dims])
         db[f'u_{name}'] = u
-        db[f'u_{name}'].attrs = {'unit': '-', 'description': f'standard uncertainty of the TOA reflectance due to '
-                                 f'{name}' + (f' ({inputs[name][1]:g} {"relative" if inputs[name][0] == "rel" else "absolute"})'
-                                              if name in inputs else MODEL_DESCRIPTION.get(name, ''))}
+        if name in inputs:
+            kind = 'relative' if inputs[name][0] == 'rel' else 'absolute'
+            detail = f' ({inputs[name][1]:g} {kind})'
+        else:
+            detail = MODEL_DESCRIPTION.get(name, '')
+        db[f'u_{name}'].attrs = {'unit': '-',
+                                 'description': f'standard uncertainty of the TOA reflectance due to {name}{detail}'}
         total = u ** 2 if total is None else total + u ** 2
     db['u_total'] = np.sqrt(total)
     db['u_total'].attrs = {'unit': '-', 'description': 'combined standard uncertainty of the TOA reflectance '

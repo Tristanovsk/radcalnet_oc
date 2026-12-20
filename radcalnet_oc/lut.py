@@ -12,7 +12,6 @@ import numpy as np
 import xarray as xr
 import gasabs
 import pandas as pd
-import datetime
 
 from numba import njit, prange
 
@@ -84,7 +83,7 @@ def open_lut(path):
 
 
 def interp_wl_loglog(da, wl, method='quadratic'):
-    '''
+    r'''
     Interpolate `da` in wavelength in log-log space: :math:`\ln y` against :math:`\ln \lambda`.
 
     The path reflectance of the TOA LUT varies roughly as a power of the wavelength between its 10 nodes; its
@@ -264,7 +263,6 @@ class LUT:
         logger.debug('loading look-up tables')
         self.trans_lut = open_lut(self.trans_lut_file)
 
-
         # convert wavelength in nanometer
         self.trans_lut['wl'] = self.trans_lut['wl'] * 1000
         self.trans_lut['wl'].attrs['description'] = 'wavelength of simulation (nanometer)'
@@ -294,7 +292,7 @@ class LUT:
                         vza=[0],
                         azi=[0],
                         aot_refs=np.linspace(0.0, 0.8, 25),
-                        TLu_exponent =1.07,
+                        TLu_exponent=1.07,
                         aerosol_combination=AEROSOL_COMBINATION):
         r'''
         Combine the aerosol models and interpolate the look-up tables at the geometry of the simulation.
@@ -331,7 +329,7 @@ class LUT:
             logger.error("error in aerosol_combination parameter, should be numpy or xr.DataArray")
             return
 
-        self.aerosol_combination=aerosol_combination
+        self.aerosol_combination = aerosol_combination
 
         # the models of null proportion do not contribute to the mixture: they are not read nor interpolated
         # (for a combination varying with time, the models of null proportion at all times)
@@ -356,10 +354,10 @@ class LUT:
         # transmittance for irradiance and radiance
         # -----------------------------
 
-        self.trans_Ed = trans_lut.interp(sza=sza)#.sortby('sza') #, *vza
+        self.trans_Ed = trans_lut.interp(sza=sza)  # .sortby('sza'), *vza
         self.trans_Ed = (self.trans_Ed * aerosol_combination * w_trans).sum(['model', 'wind'])
         self.trans_Ed = self.trans_Ed.interp(aot_ref=aot_refs, method='quadratic')
-        #self.trans_aero_lut = self.trans_aero_lut.interp(wl=self.wl, method='quadratic')
+        # self.trans_aero_lut = self.trans_aero_lut.interp(wl=self.wl, method='quadratic')
         # clean up the xarray DataArray object:
         self.trans_Ed = self.trans_Ed.to_dataarray().squeeze().reset_coords(drop=True)
 
@@ -386,19 +384,19 @@ class LUT:
                 self._interp_geometry(toa_lut.sel(model=models), sza, vza, azi) * aerosol_combination).sum('model')
             del toa_lut
         self.Rray = self.Rray / np.cos(np.radians(self.Rray.sza))
-        #self.Rray = self.Rray.interp(wl=self.wl, method='quadratic')
+        # self.Rray = self.Rray.interp(wl=self.wl, method='quadratic')
 
         # -----------------------------
         # interpolation atmo diffuse light
         # -----------------------------
         self.Rdiff_lut = self.Rdiff_lut.interp(aot_ref=aot_refs, method='quadratic')
         self.Rdiff_lut = self.Rdiff_lut / np.cos(np.radians(self.Rdiff_lut.sza))
-        #self.Rdiff_lut = self.Rdiff_lut.interp(wl=self.wl, method='quadratic')
+        # self.Rdiff_lut = self.Rdiff_lut.interp(wl=self.wl, method='quadratic')
 
         self.aot_lut = (aero_lut.aot.sel(model=models) * aerosol_combination).sum('model')
         self.aot_lut = self.aot_lut.interp(aot_ref=aot_refs,
                                            method='quadratic'
-                                           )#.interp(wl=self.wl, method='quadratic')
+                                           )  # .interp(wl=self.wl, method='quadratic')
 
         self.szas = self.Rdiff_lut.sza.values
         self.vzas = self.Rdiff_lut.vza.values
@@ -571,7 +569,7 @@ class AuxData():
         data = pd.read_csv(rayleigh_file, skiprows=16, sep=' ', header=None)
         data.columns = ('wl', 'rot', 'dpol')
         self.rot = data.set_index('wl').to_xarray().rot
-        self.rot.attrs['description']="Rayleigh Optical Thickness for P=1013.25mb, T=288.15K, CO2=360ppm"
+        self.rot.attrs['description'] = "Rayleigh Optical Thickness for P=1013.25mb, T=288.15K, CO2=360ppm"
         self.rot.attrs['reference'] = "Bodhaine, B.A., Wood, N.B, Dutton, E.G., Slusser, J.R. (1999). On Rayleigh " + \
                                       "Optical Depth Calculations, J. Atmos. Ocean Tech., 16, 1854-1861."
 
@@ -653,10 +651,10 @@ class SolarIrradiance():
         # keep spectral range of interest UV-SWIR
         solar_irr = solar_irr[(solar_irr.wl <= self.wl_max) & (solar_irr.wl >= self.wl_min)]
         solar_irr.attrs['units'] = 'mW/m2/nm'
-        solar_irr.attrs['reference'] = 'Thuillier, G., Herse, M., Simon, P. C., Labs, D., Mandel, H., Gillotay, D., ' + \
-                                       'Foujols, T. (2003). The solar spectral irradiance from 200 to 2400 nm as ' + \
-                                       'measured by the SOLSPEC spectrometer from the ATLAS 1-2-3 and EURECA ' + \
-                                       'missions. Solar Physics, 214(1), 1-22.'
+        solar_irr.attrs['reference'] = ('Thuillier, G., Herse, M., Simon, P. C., Labs, D., Mandel, H., Gillotay, D., '
+                                        'Foujols, T. (2003). The solar spectral irradiance from 200 to 2400 nm as '
+                                        'measured by the SOLSPEC spectrometer from the ATLAS 1-2-3 and EURECA '
+                                        'missions. Solar Physics, 214(1), 1-22.')
         return solar_irr
 
     def read_gueymard(self):
@@ -743,7 +741,8 @@ class Spectral():
         fwhm = xr.DataArray(fwhm, name='fwhm',
                             coords={'wl': central_wl},
                             attrs={
-                                'definition': 'full width at half maximum of spectral responses modeled as gaussian distributions'})
+                                'definition': 'full width at half maximum of spectral responses modeled as '
+                                              'gaussian distributions'})
         self.fwhm = fwhm
         self.srf = None
         self.srf_wl = None

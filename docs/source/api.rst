@@ -129,10 +129,13 @@ Sunglint
    radcalnet_oc.coxmunk.glint_angle
    radcalnet_oc.coxmunk.glint_flags
    radcalnet_oc.coxmunk.glint_uncertainty
+   radcalnet_oc.coxmunk.glint_uncertain
    radcalnet_oc.coxmunk.flag_attrs
    radcalnet_oc.coxmunk.uncertain_attrs
 
-Sunglint flags and uncertainty settings (module ``radcalnet_oc.coxmunk``):
+Sunglint flags and uncertainty settings (module ``radcalnet_oc.coxmunk``). The functions and settings of the glint
+uncertainty and of the glint flags are those of :mod:`coxmunk.uncertainty` (coxmunk >= 1.9), under their
+radcalnet_oc names; ``glint_angle`` keeps the azimuth convention of the look-up tables.
 
 .. autodata:: radcalnet_oc.coxmunk.GLINT_FLAGS
 .. autodata:: radcalnet_oc.coxmunk.GLINT_LEVELS
@@ -140,6 +143,11 @@ Sunglint flags and uncertainty settings (module ``radcalnet_oc.coxmunk``):
 .. autodata:: radcalnet_oc.coxmunk.GLINT_ENSEMBLE
 .. autodata:: radcalnet_oc.coxmunk.WIND_UNC
 .. autodata:: radcalnet_oc.coxmunk.GLINT_UNC_THRESHOLD
+
+Whitecaps (:py:meth:`Process.compute_whitecaps <radcalnet_oc.process.Process.compute_whitecaps>`, foam model of
+:mod:`coxmunk.foam`):
+
+.. autodata:: radcalnet_oc.process.WHITECAP_UNC
 
 Uncertainty budget
 ------------------

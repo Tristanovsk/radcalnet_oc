@@ -7,44 +7,34 @@ Sunglint reflectance of a rough sea surface from the Cox and Munk wave slope sta
 import numpy as np
 from scipy import special
 
+# The glint uncertainty and the glint flags are those of the coxmunk package (coxmunk.uncertainty, moved there
+# from this module in coxmunk 1.9.0): the names below are kept for the code and the documentation of radcalnet_oc.
+from coxmunk import uncertainty as _unc
+from coxmunk.uncertainty import (glint_uncertainty, glint_flags, glint_uncertain, flag_attrs,  # noqa: F401
+                                 uncertain_attrs, ensemble_names)
+
 #: sunglint flags (bitmask, CF ``flag_masks``): cumulative levels of the direct glint relative to the TOA
 #: reflectance at the reference wavelength (a high-glint case has the three level bits set), and geometry
 #: close to the specular direction, where the glint model is the least reliable (overestimated by ~40 % at glint
 #: angles of 20--25 deg on the Sentinel-2 matchups of the AERONET-OC platforms)
 #: (the uncertainty of the glint is flagged per wavelength, see :func:`uncertain_attrs`)
-GLINT_FLAGS = {'glint_low': 1, 'glint_moderate': 2, 'glint_high': 4, 'glint_near_specular': 8}
-#: glint fractions of the TOA reflectance of the levels low, moderate and high
-GLINT_LEVELS = (0.01, 0.1, 0.5)
-#: glint angle (deg) below which ``glint_near_specular`` is set
-GLINT_ANGLE_MIN = 30.
-#: plausible wave slope statistics of the glint uncertainty -- Cox and Munk, Student t, heavy-tailed mixture, and the
-#: mixture with the core and tail retuned on the Sentinel-2 matchups of the AERONET-OC platforms (station wind)
-GLINT_ENSEMBLE = (('cm_iso', {}),
-                  ('cm_iso_t', {'nu': 7.}),
-                  ('cm_iso_mix', {'f_tail': 0.05, 'sigma2_tail': 0.12}),
-                  ('cm_iso_mix', {'f_tail': 0.10, 'sigma2_tail': 0.08, 'sigma2_coef': (3e-3, 35e-4)}))
+#: (``coxmunk.uncertainty.GLINT_FLAGS``)
+GLINT_FLAGS = _unc.GLINT_FLAGS
+#: glint fractions of the TOA reflectance of the levels low, moderate and high (``coxmunk.uncertainty.GLINT_LEVELS``)
+GLINT_LEVELS = _unc.GLINT_LEVELS
+#: glint angle (deg) below which ``glint_near_specular`` is set (``coxmunk.uncertainty.GLINT_ANGLE_MIN``)
+GLINT_ANGLE_MIN = _unc.GLINT_ANGLE_MIN
+#: plausible wave slope statistics of the glint uncertainty, keyword arguments of the coxmunk sunglint -- Cox and
+#: Munk, Student t, heavy-tailed mixture, and the mixture with the core and tail retuned on the Sentinel-2 matchups
+#: of the AERONET-OC platforms (station wind, preset ``'s2_aeronet_2026'``) (``coxmunk.uncertainty.GLINT_ENSEMBLE``)
+GLINT_ENSEMBLE = _unc.GLINT_ENSEMBLE
 #: uncertainty of the wind speed of the glint in m s-1, platform wind against the roughness of the scene
-WIND_UNC = 1.5
+#: (``coxmunk.uncertainty.WIND_UNC``)
+WIND_UNC = _unc.WIND_UNC
 #: relative uncertainty of the TOA reflectance due to the glint above which a wavelength is flagged
 #: ``glint_uncertain`` (operational flag of the simulations distributed for Cal/Val, all wavelengths)
-GLINT_UNC_THRESHOLD = 0.05
-
-
-def glint_uncertainty(sza, vza, azi, wind, ensemble=GLINT_ENSEMBLE, wind_unc=WIND_UNC):
-    '''
-    Uncertainty of the surface glint: half range of the glint of the statistics of ``ensemble`` at the wind speeds
-    ``wind - wind_unc`` (>= 0), ``wind`` and ``wind + wind_unc``.
-
-    :param sza: solar zenith angle (deg)
-    :param vza: viewing zenith angle (deg)
-    :param azi: relative azimuth (deg), convention of :py:class:`Sunglint` (180 deg in the specular direction)
-    :param wind: wind speed (m s-1)
-    :return: half range, minimum and maximum of the surface glint reflectance
-    '''
-    g = Sunglint(sza, vza, azi)
-    values = [max(g.sunglint(max(w, 0.), stats=stats, **kw)[0], 0.)
-              for stats, kw in ensemble for w in (wind - wind_unc, wind, wind + wind_unc)]
-    return (max(values) - min(values)) / 2, min(values), max(values)
+#: (``coxmunk.uncertainty.GLINT_UNC_THRESHOLD``)
+GLINT_UNC_THRESHOLD = _unc.GLINT_UNC_THRESHOLD
 
 
 def glint_angle(sza, vza, azi):
@@ -59,42 +49,6 @@ def glint_angle(sza, vza, azi):
     s, v, a = np.radians(sza), np.radians(vza), np.radians(azi)
     c = np.cos(s) * np.cos(v) + np.sin(s) * np.sin(v) * np.cos(a)
     return np.degrees(np.arccos(np.clip(c, -1, 1)))
-
-
-def glint_flags(fraction, angle, levels=GLINT_LEVELS, angle_min=GLINT_ANGLE_MIN):
-    '''
-    Sunglint bitmask (:data:`~radcalnet_oc.coxmunk.GLINT_FLAGS`).
-
-    :param fraction: direct glint divided by the total TOA reflectance (with glint) at the reference wavelength
-    :param angle: glint angle (deg)
-    :param levels: fractions of the levels low, moderate and high
-    :param angle_min: glint angle below which the near-specular bit is set
-    :return: flags (uint8), same shape as the broadcast inputs
-    '''
-    fraction, angle = np.broadcast_arrays(np.asarray(fraction, float), np.asarray(angle, float))
-    flags = np.zeros(fraction.shape, dtype=np.uint8)
-    for name, level in zip(['glint_low', 'glint_moderate', 'glint_high'], levels):
-        flags |= np.where(fraction >= level, GLINT_FLAGS[name], 0).astype(np.uint8)
-    flags |= np.where(angle < angle_min, GLINT_FLAGS['glint_near_specular'], 0).astype(np.uint8)
-    return flags
-
-
-def flag_attrs(levels=GLINT_LEVELS, angle_min=GLINT_ANGLE_MIN, wl_ref=865.):
-    '''CF attributes of the sunglint flags.'''
-    return {'flag_masks': np.array(list(GLINT_FLAGS.values()), dtype=np.uint8),
-            'flag_meanings': ' '.join(GLINT_FLAGS),
-            'description': f'sunglint flags: direct glint >= {levels[0]:g}, {levels[1]:g}, {levels[2]:g} of the TOA '
-                           f'reflectance (with glint) at {wl_ref:g} nm (cumulative levels low, moderate, high); '
-                           f'glint angle < {angle_min:g} deg (near specular, glint model least reliable)'}
-
-
-def uncertain_attrs(threshold=GLINT_UNC_THRESHOLD, wind_unc=WIND_UNC, ensemble=GLINT_ENSEMBLE):
-    '''CF attributes of the spectral flag of the glint uncertainty.'''
-    return {'flag_values': np.array([0, 1], dtype=np.uint8), 'flag_meanings': 'glint_ok glint_uncertain',
-            'description': f'1 where the uncertainty of the direct glint (half range of the slope statistics '
-                           f'{[s for s, _ in ensemble]} at the wind +/- {wind_unc:g} m s-1) exceeds {threshold:g} of '
-                           f'the TOA reflectance with glint at this wavelength: band not suitable for Cal/Val',
-            'threshold': threshold, 'wind_unc': wind_unc}
 
 
 class Sunglint:
@@ -156,7 +110,6 @@ class Sunglint:
             station (scripts/s2_toa_matchup/glint_tail_fit.py --core-wind)
         :return: ``[I, Q, U, V]``, Stokes components of the sunglint reflectance (by default)
         '''
-        sza = self.sza
         vza = self.vza
         azi = self.azi
         wazi = (wazi) * np.pi / 180.
@@ -212,7 +165,7 @@ class Sunglint:
             # directional statistics averaged over the wind directions)
             Pdist_ = 1. / (np.pi * sigma2) * np.exp(- np.tan(thetaN) ** 2 / sigma2)
 
-            z_up,z_cr=zx,zy
+            z_up, z_cr = zx, zy
         elif stats == 'cm_iso_t':
             # 2-D Student t of total mean square slope sigma2 (scale s2 per axis, variance s2 nu / (nu - 2) =
             # sigma2 / 2): same mean square slope as Cox and Munk, lower peak and power-law tail
@@ -235,32 +188,22 @@ class Sunglint:
             z_up = np.cos(wazi) * zx + np.sin(wazi) * zy
             z_cr = -np.sin(wazi) * zx + np.cos(wazi) * zy
 
-            if False:
-                # convention from Cox & Munk, 1956, and Breon & Henriot, 2006
-                eta = z_up / s_up
-                xi = z_cr / s_cr
-
-                Pdist_ = np.exp(-5e-1 * (xi ** 2 + eta ** 2)) / (2. * np.pi * s_cr * s_up) * \
-                         (1. -
-                          c21 * (xi ** 2 - 1.) * eta / 2. -
-                          c03 * (eta ** 3 - 3. * eta) / 6. +
-                          c40 * (xi ** 4 - 6. * eta ** 2 + 3.) / 24. +
-                          c04 * (eta ** 4 - 6. * eta ** 2 + 3.) / 24. +
-                          c22 * (xi ** 2 - 1.) * (eta ** 2 - 1.) / 4.)
-
-            else:
-                # convention from Munk 2009
-                eta = z_cr / s_cr
-                xi = z_up / s_up
-                c12 = -c21
-                c30 = -c03
-                Pdist_ = np.exp(-(xi ** 2 + eta ** 2) / 2) / (2. * np.pi* s_cr * s_up) * \
-                         (1. +
-                          c12 * xi * (1 - eta ** 2) / 2 -
-                          c30 * xi * (3 - xi ** 2) / 6. +
-                          c40 * (3 - 6 * xi ** 2 + xi ** 4) / 24. +
-                          c22 * (1 - xi ** 2) * (1 - eta ** 2) / 4. +
-                          c04 * (3 - 6. * eta ** 2 + eta ** 4) / 24.)
+            # Gram-Charlier expansion, Munk (2009) Eq. 2: xi = z_up / s_up, slope along the downwind direction
+            # (Munk's x), eta crosswind. The coefficients are in the convention of Cox and Munk (1956) and Breon
+            # and Henriot (2006), first index crosswind: c12 = -c21, c30 = -c03, and the upwind peakedness c04
+            # multiplies the polynomial in xi, the crosswind c40 the one in eta (Munk 2009, Eq. 9; as coxmunk
+            # 1.10.0). <xi^3> = -c30 = c03 < 0: the glitter shifts downwind.
+            eta = z_cr / s_cr
+            xi = z_up / s_up
+            c12 = -c21
+            c30 = -c03
+            Pdist_ = (np.exp(-(xi ** 2 + eta ** 2) / 2) / (2. * np.pi * s_cr * s_up) *
+                      (1. +
+                       c12 * xi * (1 - eta ** 2) / 2 +
+                       c30 * xi * (3 - xi ** 2) / 6. +
+                       c04 * (3 - 6 * xi ** 2 + xi ** 4) / 24. +
+                       c22 * (1 - xi ** 2) * (1 - eta ** 2) / 4. +
+                       c40 * (3 - 6. * eta ** 2 + eta ** 4) / 24.))
 
         # ---------------------------------------------------------------------*
         #                    Rotation in the reference plane
@@ -325,15 +268,15 @@ class Sunglint:
         Uglint = Rf[2, 0] * Pdist
         Vglint = Rf[3, 0] * Pdist
         # if Iglint < 0:
-        #    print(vza*180/np.pi,azi*180/np.pi,Pdist_, np.exp(-5e-1 * (xi ** 2 + eta ** 2)) / (2. * np.pi * s_cr * s_up))
-
+        #    print(vza*180/np.pi, azi*180/np.pi, Pdist_,
+        #          np.exp(-5e-1 * (xi ** 2 + eta ** 2)) / (2. * np.pi * s_cr * s_up))
 
         if slope == "check":
-            return [Rf[0, 0],Rf[1, 0],Rf[2, 0],Rf[3, 0], Pdist_,np.cos(thetaN),SH]
+            return [Rf[0, 0], Rf[1, 0], Rf[2, 0], Rf[3, 0], Pdist_, np.cos(thetaN), SH]
         elif slope:
-            return [z_up, z_cr, Rf[0, 0],Pdist_]
+            return [z_up, z_cr, Rf[0, 0], Pdist_]
         else:
-            return [Iglint, Qglint, Uglint,Vglint]  # ,Rf
+            return [Iglint, Qglint, Uglint, Vglint]  # ,Rf
 
     def atmo_trans(self, tau, sza, Iglint):
         # ---------------------------------------------------------------------*

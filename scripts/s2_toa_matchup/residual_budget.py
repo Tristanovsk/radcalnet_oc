@@ -24,9 +24,11 @@ Predicted terms (reflectance, sat - sim > 0 when the simulation lacks them)
    single-scattering albedo; bounds, not measured here).
 3. Whitecaps (absent from OSOAA): WC = T(theta_s) T(theta_v) 0.22 f(U) a(lambda), coverage
    f = 2.95e-6 U^3.52 (Monahan and O'Muircheartaigh 1980; Gordon and Wang 1994, Eq. 3, effective reflectance 0.22),
-   spectral factor a(lambda) of the foam relative to the visible (Frouin et al. 1996: -40 % at 0.85 um, -85 % at
-   1.65 um; 0.10 at 2.19 um, where the water absorbs more), total transmittances of a Lambertian term. The scatter
-   of the coverage is of the order of f itself (Gordon and Wang 1994): u = 100 %.
+   spectral factor a(lambda) of the foam relative to 550 nm at the band centres (coxmunk.foam, Dierssen 2019
+   polynomial in the water absorption: 1.01, 1.00, 0.90, 0.64, 0.13 and 0.064 at 443, 560, 665, 865, 1610 and
+   2190 nm; within 0.004 of the flat average over the bands), total transmittances of a Lambertian term (as
+   Process.compute_whitecaps). The scatter of the coverage is of the order of f itself (Gordon and Wang 1994):
+   u = 100 %.
 4. Land environment (adjacency): 6S environment functions of the molecules and aerosols on the Natural Earth land
    polygons (``sixs_terms.py``), land reflectance of vegetation (an upper bound): term = half of the bound, u = half.
 
@@ -58,6 +60,8 @@ import os
 import numpy as np
 import pandas as pd
 import xarray as xr
+from coxmunk import whitecap_coverage
+from coxmunk.foam import spectral_factor
 
 import cartopy.io.shapereader as shpreader
 import shapely
@@ -79,8 +83,9 @@ F_ABOVE, U_F_ABOVE = 0.55, 0.08
 K_A, U_K_A = 0.9, 0.1
 #: ice cloud reflectance relative to 1375 nm (value, standard uncertainty)
 S_ICE = {443: (1., .05), 560: (1., .05), 665: (1., .05), 865: (1., .05), 1610: (.95, .10), 2190: (.85, .15)}
-#: foam reflectance relative to the visible (Frouin et al. 1996; Gordon and Wang 1994 / SeaDAS a_wc at 665, 865)
-A_FOAM = {443: 1., 560: 1., 665: .889, 865: .645, 1610: .15, 2190: .10}
+#: foam reflectance relative to 550 nm (coxmunk.foam, Dierssen 2019; until 2026-12 the Frouin et al. 1996 /
+#: SeaDAS values 1, 1, .889, .645, .15, .10 were used)
+A_FOAM = {band: float(spectral_factor(band)) for band in BANDS}
 #: land reflectance of vegetation (upper bound of the environment reflectance)
 RHO_LAND = {443: .04, 560: .08, 665: .05, 865: .30, 1610: .22, 2190: .12}
 #: half range of the AOT-spectrum-compatible aerosol mixtures, per unit AOT(550) (validation report)
@@ -153,7 +158,7 @@ def budget(full, ds, weights):
         tau_r, tau_a = rayleigh_tau(band), ds.aot550.values * (band / 550.) ** -ds.ang_exp.values
         T = total_transmittance(tau_r, tau_a, mus) * total_transmittance(tau_r, tau_a, muv)
         U = ds.wind.values
-        WC = T * 0.22 * 2.95e-6 * U ** 3.52 * A_FOAM[band]
+        WC = T * 0.22 * whitecap_coverage(U) * A_FOAM[band]
         u_WC = WC.copy()
         # environment
         mu_s, mu_v = mus, muv
