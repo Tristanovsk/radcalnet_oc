@@ -1,9 +1,10 @@
 # Roadmap of radcalnet_oc
 
-Status: 4 December 2026. The tasks are ordered from the easiest to the hardest, in four tiers; within a tier,
-in the suggested order (task numbers are kept stable; new tasks take the next free number). The validation that motivates them is in the report
-[`reports/validation_roadmap_2026-11`](reports/validation_roadmap_2026-11) (Sentinel-2 L1C matchups at four
-AERONET-OC sites, coupling study against SOS-ABS, computing performance).
+Status: 20 December 2026 (suggested order of 4 December). The tasks are ordered from the easiest to the hardest, in
+four tiers; within a tier, in the suggested order (task numbers are kept stable; new tasks take the next free number).
+The validation that motivates them is in the report
+[`reports/validation_roadmap_2026-11`](reports/validation_roadmap_2026-11) (Sentinel-2 L1C matchups at four AERONET-OC
+sites, coupling study against SOS-ABS, computing performance).
 
 **Main finding driving the priorities.** In the visible, the simulated TOA reflectance agrees with MSI within
 -3 to 0 % (443-560 nm). Beyond 665 nm it is systematically too low by 2-3e-3, nearly flat with wavelength
@@ -66,6 +67,19 @@ runs need no rerun for code reasons, and the matchup residuals are not an OSOAA 
 v4.1 cross-check), the pseudo-spherical option of OSOAA (`atm_spherical=1`) gives the plane-parallel error directly:
 < 0.2 % up to sza 60, 3-4 % at 440 nm and sza 80 (0.8 % at 865 nm). Wind 0 runs made before 2026-12-05 carry the
 flat-sea Fresnel bug (up to 11.7 % above water at sza 80).
+
+**Update (20 December 2026), sunglint density and whitecaps; releases 1.4.0 and coxmunk 1.10.0 / 1.11.0.**
+- *Gram-Charlier density* of the directional statistics `cm_dir` and `bh2006` (radcalnet_oc `9e0a9d5`, coxmunk
+  1.10.0): the upwind and crosswind peakedness were on the wrong axes and the `c30` skewness term had the wrong sign
+  (the glitter shifted upwind; Munk 2009 convention now). The products are unchanged (isotropic `cm_iso_mix`). The
+  slope inversion of the Sentinel-2 matchups (`glint_slope_inversion.py`, v1.3.2) changes only in its directional
+  table, and the conclusion holds (heavy tails needed); the share of the geometries with a glint above 1 % of Rtoa
+  at 10 m/s rises (e.g. 865 nm: 90.9 -> 100 %, tutorial `radcalnet_oc_sunglint`).
+- *Whitecaps* (task 34, done): `Process.compute_whitecaps`, foam model `coxmunk.foam` (coxmunk 1.11.0, research
+  notebook `whitecap_foam` of coxmunk). On the Sentinel-2 matchups the new foam spectrum changes nothing that
+  matters; the coverage formula and the wind (task 29) set the term.
+- *Sentinel-3* (task 31): OLCI matchups of VEIT, GABU and CORO rerun with release 1.3.2 (pinned), one site per run
+  (`/data/radcalnet/matchups/sentinel3/v1.3.2`, 20 December 2026; the full three-site run exceeded its 8 GB cap).
 
 **Suggested order (4 December 2026):** 27, the Sentinel-3 full run and tutorial rerun of 31, and the delivery of
 the six site documents (30) are done.
@@ -272,7 +286,9 @@ with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next ra
     call radcalnet_oc (or check it against it) rather than keep a third TOA model.
 29. **One wind source for the glint.** Refit the heavy-tailed glint statistics with the ERA5 or CAMS wind (GRS
     uses CAMS) before changing the defaults of `Sunglint` (with task 7); then test the glint-fraction flags of
-    radcalnet_oc as the glint screening of GRS (hook: its new `p_slope` switch).
+    radcalnet_oc as the glint screening of GRS (hook: its new `p_slope` switch). Since 20 December 2026 the wind
+    also sets the whitecaps (task 34): the coverage grows as U^3.52, so 10 % of wind is about 40 % of foam;
+    compare the station and ERA5 winds of the matchups for both terms.
 
 30. **RadCalNet site documents.** VEIT-U (revision 3) and CORO-U (revision 1) are on 1.2.0; bring GABU-U to the
     same state (products, budget with the model gap, Sentinel-2 matchups in a region of interest; Galata has no
@@ -402,6 +418,19 @@ with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next ra
     hyperspectral Rrs (HYPERNETS at VEIT, task 18) and on other sites and seasons; look for a 620 nm signature in
     the OLCI Oa7 ratios (task 31); add a band-dependent reconstruction term to the uncertainty budget (task 17)
     from the leave-one-band-out errors; report it to invRrs if the model shape is the cause.
+34. ~~**Whitecaps.**~~ *Done* (20 December 2026, release 1.4.0). `Process.compute_whitecaps` (or
+    `execute(whitecaps='dierssen2019')`): coverage 2.95e-6 U^3.52 (Monahan and O'Muircheartaigh 1980) times the
+    foam reflectance of `coxmunk.foam` (coxmunk 1.11.0: 0.22 in the visible, Koepke 1984, times the spectral factor
+    of Dierssen 2019, polynomial in the water absorption; Eq. 7 of the paper has a sign typo), a Lambertian term
+    attenuated as the water-leaving term; `Rwhitecaps` (not in `Rtoa`), `Rwhitecaps_unc` (100 %: scatter of the
+    coverage, Gordon and Wang 1994) and `u_whitecaps` in the budget. `residual_budget.py` takes the same spectral
+    factor (B11 0.13 and B12 0.064, were 0.15 and 0.10). Rerun on the v1.2.0 and v1.3.2 matchups
+    (`/data/radcalnet/studies/residual_budget/foam_2026-12-20`): the residual moves by at most 0.11e-3 (B12), the
+    closure fractions do not change, the model gap table by at most 0.09e-3 (not reshipped): the winds of VEIT and
+    CORO are low (median 2.7 and 4.7 m/s, max 11). Open: the coverage formula (Callaghan et al. 2008 and
+    Salisbury et al. 2013 give less foam at moderate wind than Monahan; a choice in `coxmunk.wind`, compared in the
+    coxmunk notebook, would also ground the 100 %); the wind source (task 29); the whitecaps in the Cal/Val
+    products (`products.py`, `make_products.py`: a change of the product format, for a product release).
 
 ## Tier 3: substantial (weeks)
 
@@ -648,7 +677,13 @@ the adjacency effect (33), computed with the same atmospheres.
 
 ## Done
 
-Unreleased (after 1.2.0):
+Version 1.4.0 (20 December 2026; product values unchanged):
+
+- Whitecaps (`Process.compute_whitecaps`, `u_whitecaps`, task 34), foam model of coxmunk 1.11.0.
+- Glint uncertainty and flags from `coxmunk.uncertainty` (coxmunk >= 1.11.0), same values.
+- Gram-Charlier density of `cm_dir` and `bh2006` fixed (as coxmunk 1.10.0).
+
+Version 1.3.0 (12 December 2026; 1.3.1 and 1.3.2 on 13 December widen the gasabs pin):
 
 - Model gap in the uncertainty budget (`u_model`, task 17).
 - Direct and diffuse irradiance at the bottom of the atmosphere (`Process.boa_irradiance`).
