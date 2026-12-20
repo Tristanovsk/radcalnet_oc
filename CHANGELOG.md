@@ -7,6 +7,18 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+- Whitecaps: `Process.compute_whitecaps(model='dierssen2019')` (or `Process.execute(whitecaps=...)`) adds the
+  reflectance of the foam, absent from the look-up tables: `whitecap_coverage` (2.95e-6 U^3.52, Monahan and
+  O'Muircheartaigh 1980, wind of each measurement), `Rwc_surface` (coverage times the effective foam reflectance of
+  `coxmunk.foam`, 0.22 in the visible times the spectral factor of Dierssen 2019 or Frouin et al. 1996), `Rwhitecaps`
+  (TOA: Lambertian surface term attenuated as the water-leaving term, `Tg_w tra_u Tra_d`; not included in `Rtoa`
+  nor `Rtoa_glint`) and `Rwhitecaps_unc` (100 % of the term by default, `WHITECAP_UNC`: scatter of the coverage,
+  Gordon and Wang 1994). At 10 m/s the foam is 2.2e-3 at the surface in the visible, 1.4e-3 at 865 nm and 1.4e-4 at
+  2190 nm. New section "Whitecaps" in the methods.
+- `uncertainty.uncertainty_budget(whitecaps=True)`: term `u_whitecaps` (`Rwhitecaps_unc`) when the whitecaps were
+  computed.
+
 ### Changed
 - The glint uncertainty and the glint flags come from the `coxmunk` package (`coxmunk.uncertainty`, coxmunk >= 1.9.1,
   new dependency), where they were moved from `radcalnet_oc.coxmunk`: `glint_uncertainty`, `glint_flags`,
@@ -18,6 +30,11 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   instead of `cm_iso_mix`.
 - `Process.compute_sunglint`: the glint uncertainty is computed in one vectorized call over the times and the
   viewing angles.
+- coxmunk >= 1.11.0 (whitecap foam model `coxmunk.foam`).
+- `scripts/s2_toa_matchup/residual_budget.py`: spectral factor of the foam from `coxmunk.foam` (Dierssen 2019) at
+  the band centres: 1.01, 1.00, 0.90, 0.64, 0.13 and 0.064 at 443, 560, 665, 865, 1610 and 2190 nm, instead of
+  1, 1, 0.889, 0.645, 0.15 and 0.10 (Frouin et al. 1996 / SeaDAS); the whitecaps of B11 and B12 are 16 and 36 %
+  smaller.
 
 ### Fixed
 - `coxmunk.Sunglint`, directional statistics `'cm_dir'` and `'bh2006'`: Gram-Charlier density of Munk (2009) Eq. 2

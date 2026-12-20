@@ -491,3 +491,85 @@ def test_model_uncertainty(glint_run):
     lo, hi = sorted([float(spec.sel(wl=w, method='nearest')) for w in (665., 865.)])
     assert lo - 1e-9 <= float(spec.sel(wl=760., method='nearest')) <= hi + 1e-9
     assert int(flags) >= 0
+
+
+@pytest.fixture(scope='module')
+def whitecap_run():
+    """Process with the whitecaps on 4 measurements, winds from 2 to 15 m/s."""
+    input_db = xr.open_dataset(CLEAR_WATER).isel(time=slice(0, 4))
+    input_db['wind'] = ('time', [2., 6., 10., 15.])
+    process = Process(input_db=input_db, vza=angles('vza', [5., 30.]), azi=angles('azi', [0., 90.]))
+    process.execute(sunglint='cm_iso_mix', whitecaps='dierssen2019')
+    return process
+
+
+def test_whitecaps_output(whitecap_run):
+    """compute_whitecaps adds the whitecap variables, positive and growing with the wind, without changing Rtoa
+    nor Rtoa_glint."""
+    from coxmunk import whitecap_coverage
+    db = whitecap_run.radcalnet_db
+    for name in ['whitecap_coverage', 'Rwc_surface', 'Rwhitecaps', 'Rwhitecaps_unc']:
+        assert name in db, name
+    assert db.Rwhitecaps.dims == db.Rtoa.dims
+    np.testing.assert_allclose(db.whitecap_coverage, whitecap_coverage(np.array([2., 6., 10., 15.])))
+    # positive in the atmospheric windows (nil in the saturated gas bands) and growing with the wind
+    assert (db.Rwhitecaps >= 0).all()
+    win = db.Rwhitecaps.sel(wl=[443., 560., 665., 865., 1610., 2190.], method='nearest')
+    assert (win > 0).all()
+    assert (win.diff('time') > 0).all()
+    np.testing.assert_allclose(db.Rtoa_glint, db.Rtoa + db.Rglint)
+    np.testing.assert_allclose(db.Rwhitecaps_unc, db.Rwhitecaps)
+
+
+def test_whitecaps_toa_formula(whitecap_run):
+    """Rwhitecaps = Tg_w tra_u Tra_d f(U) 0.22 a_wc(wl): Lambertian surface term attenuated as the water-leaving
+    term; the transmittances are below 1 and lowest in the blue."""
+    from coxmunk.foam import foam_reflectance
+    p = whitecap_run
+    db = p.radcalnet_db
+    t, v, a = 3, 1, 0
+    for wl in (560., 865., 1610., 2190.):
+        w = float(p.full_wl.sel(wl=wl, method='nearest'))
+        T = float((p.tra_u * p.Tg_w * p.Tra_d).isel(time=t).sel(vza=float(p.vza[v])).sel(wl=w))
+        expected = T * float(db.whitecap_coverage[t]) * float(foam_reflectance(w))
+        got = float(db.Rwhitecaps.isel(time=t, vza=v, azi=a).sel(wl=w))
+        assert got == pytest.approx(expected, rel=1e-6)
+    ratio = (db.Rwhitecaps / db.Rwc_surface).isel(time=t, vza=v, azi=a)
+    assert float(ratio.max()) < 1.
+    assert float(ratio.sel(wl=443., method='nearest')) < float(ratio.sel(wl=865., method='nearest'))
+    # at 15 m/s, the foam is about 0.04 x 0.22 = 1e-2 at the surface in the visible, 6e-4 at 2190 nm
+    assert float(db.Rwc_surface.isel(time=t).sel(wl=550., method='nearest')) == pytest.approx(9e-3, rel=0.05)
+    assert float(db.Rwc_surface.isel(time=t).sel(wl=2190., method='nearest')) == pytest.approx(5.8e-4, rel=0.1)
+
+
+def test_whitecaps_models_and_errors():
+    """frouin1996: same visible term, NaN above 1650 nm; unknown model refused; compute_whitecaps needs execute."""
+    input_db = xr.open_dataset(CLEAR_WATER).isel(time=slice(0, 2))
+    p = Process(input_db=input_db, vza=angles('vza', [10.]), azi=angles('azi', [90.]))
+    with pytest.raises(AttributeError):
+        p.compute_whitecaps()
+    p.execute(whitecaps='frouin1996', whitecaps_kw={'coverage_unc': 0.5})
+    db = p.radcalnet_db
+    assert 'Rglint' not in db
+    assert db.Rwhitecaps.sel(wl=slice(None, 1600.)).notnull().all()
+    assert db.Rwhitecaps.sel(wl=slice(1700., None)).isnull().all()
+    np.testing.assert_allclose(db.Rwhitecaps_unc, 0.5 * db.Rwhitecaps)
+    vis = db.Rwhitecaps.sel(wl=550., method='nearest')
+    p.compute_whitecaps('dierssen2019')
+    np.testing.assert_allclose(p.radcalnet_db.Rwhitecaps.sel(wl=550., method='nearest'), vis, rtol=1e-4)
+    with pytest.raises(ValueError, match='unknown foam model'):
+        p.compute_whitecaps('koepke')
+
+
+def test_uncertainty_budget_whitecaps(whitecap_run):
+    """The whitecap term enters the uncertainty budget in quadrature (and can be left out)."""
+    import copy
+    from radcalnet_oc.uncertainty import uncertainty_budget
+    p = copy.copy(whitecap_run)
+    p.radcalnet_db = whitecap_run.radcalnet_db.copy()
+    db = uncertainty_budget(p, inputs={}, model=False)
+    np.testing.assert_allclose(db.u_whitecaps, db.Rwhitecaps_unc)
+    np.testing.assert_allclose(db.u_total, np.sqrt(db.u_glint ** 2 + db.u_whitecaps ** 2))
+    p.radcalnet_db = whitecap_run.radcalnet_db.copy()
+    db = uncertainty_budget(p, inputs={}, model=False, whitecaps=False)
+    assert 'u_whitecaps' not in db

@@ -20,6 +20,8 @@ from importlib.resources import files
 
 from gasabs import GasCoupling
 import gasabs
+from coxmunk import whitecap_coverage
+from coxmunk.foam import foam_reflectance, MODELS as FOAM_MODELS
 
 from . import Misc, LUT, SolarIrradiance, __version__
 from .kernel import GAS_COUPLING, GAS_COUPLINGS, GAS_COUPLING_FILE, GAS_COUPLING_PPLD_FILE
@@ -29,6 +31,9 @@ from .lut import WIND, interp_wl_loglog
 from .water import extend_rrs
 from . import coxmunk
 
+#: relative standard uncertainty of the whitecap coverage at a given wind speed: its scatter is of the order of the
+#: coverage itself (Gordon and Wang 1994)
+WHITECAP_UNC = 1.
 #: pressure of the Rayleigh optical thickness of the OSOAA runs of the look-up tables (hPa): AP.MOT of the runs is the
 #: Bodhaine et al. (1999) optical thickness at 1015.2 hPa (e.g. 0.360251 at 400 nm against 0.359559 at 1013.25 hPa)
 LUT_PRESSURE = 1015.2
@@ -349,7 +354,9 @@ class Process():
     def execute(self,
                 aerosol_combination=AEROSOL_COMBINATION,
                 sunglint=None,
-                sunglint_kw=None
+                sunglint_kw=None,
+                whitecaps=None,
+                whitecaps_kw=None
                 ):
         '''
         Compute the top-of-atmosphere simulation for the input time series (see :doc:`/methods`).
@@ -366,6 +373,10 @@ class Process():
             with :py:meth:`compute_sunglint` (variables ``Rglint``, ``glint_angle``, ``glint_flags``...); ``Rtoa``
             does not include the direct glint
         :param sunglint_kw: keyword arguments of :py:meth:`compute_sunglint`
+        :param whitecaps: if set, spectral model of the foam reflectance (``'dierssen2019'`` or ``'frouin1996'``),
+            computed with :py:meth:`compute_whitecaps` (variables ``Rwhitecaps``, ``Rwc_surface``...); ``Rtoa``
+            does not include the whitecaps
+        :param whitecaps_kw: keyword arguments of :py:meth:`compute_whitecaps`
         '''
 
         t0 = time.perf_counter()
@@ -476,6 +487,8 @@ class Process():
         self.radcalnet_db = radcalnet_db.squeeze()
         if sunglint is not None:
             self.compute_sunglint(stats=sunglint, **(sunglint_kw or {}))
+        if whitecaps is not None:
+            self.compute_whitecaps(model=whitecaps, **(whitecaps_kw or {}))
         logger.info('TOA simulation done in %.1f s', time.perf_counter() - t0)
 
     def optical_thickness(self):
@@ -673,6 +686,64 @@ class Process():
             db['glint_unc_wl'].attrs = {'unit': 'nm', 'description': 'wavelength of glint_unc_rel'}
         db['glint_flags'] = flags.squeeze()
         db['glint_flags'].attrs = coxmunk.flag_attrs(levels, angle_min, wl_ref)
+        self.radcalnet_db = db
+        return db
+
+    def compute_whitecaps(self, model='dierssen2019', r_vis=0.22, coverage_unc=None):
+        r'''
+        Reflectance of the whitecaps at the TOA, added to ``radcalnet_db`` (after :py:meth:`execute`).
+
+        The foam of the breaking waves, absent from the look-up tables, covers the fraction
+        :math:`f_f = 2.95\times10^{-6}\,U^{3.52}` of the sea surface (Monahan and O'Muircheartaigh 1980,
+        :py:func:`coxmunk.wind.whitecap_coverage`, wind of each measurement), with the effective reflectance
+        :math:`R_{wc}(\lambda) = 0.22\,a_{wc}(\lambda)` (Koepke 1984; spectral factor :math:`a_{wc}` of the
+        foam relative to 550 nm, :py:mod:`coxmunk.foam`: 0.64 at 865 nm, 0.13 at 1610 nm and 0.064 at 2190 nm for
+        ``'dierssen2019'``). The foam is a Lambertian reflector at the surface, attenuated as the water-leaving
+        term, by the total (direct and diffuse) transmittances of the Sun-surface and surface-sensor paths and the
+        gaseous transmittance of the water-leaving term:
+
+        .. math::
+
+           R_{wc}^{TOA} = T_g\, t_d(\theta_0)\, t_u(\theta_v)\, f_f\, R_{wc}(\lambda)
+
+        Variables added: ``whitecap_coverage`` (:math:`f_f`), ``Rwc_surface`` (:math:`f_f R_{wc}`), ``Rwhitecaps``
+        (TOA, not included in ``Rtoa`` nor ``Rtoa_glint``) and ``Rwhitecaps_unc`` (``coverage_unc`` times
+        ``Rwhitecaps``). The water hidden by the foam (:math:`1 - f_f`, 4 % at 15 m s-1) and the reflection of
+        the sky light by the foam are neglected.
+
+        :param model: spectral factor of the foam, ``'dierssen2019'`` (default, 300--2500 nm) or ``'frouin1996'``
+            (up to 1650 nm, NaN beyond)
+        :param r_vis: effective reflectance of the foam in the visible (default 0.22, Koepke 1984)
+        :param coverage_unc: relative standard uncertainty of the coverage (default :data:`WHITECAP_UNC`, 1: its
+            scatter at a given wind is of the order of the coverage, Gordon and Wang 1994)
+        '''
+        if model not in FOAM_MODELS:
+            raise ValueError(f'unknown foam model {model!r}, available: {FOAM_MODELS}')
+        coverage_unc = WHITECAP_UNC if coverage_unc is None else coverage_unc
+        full_wl = self.full_wl
+        f = xr.DataArray(whitecap_coverage(self.wind.values), coords={'time': self.sza.time.values}, dims='time')
+        R = xr.DataArray(foam_reflectance(full_wl.values, model=model, r_vis=r_vis),
+                         coords={'wl': full_wl.values}, dims='wl')
+        Rwc = f * R
+        T = (self.tra_u * self.Tg_w * self.Tra_d).reset_coords(drop=True)
+        # same dimensions as Rtoa (the transmittances do not depend on the azimuth)
+        Rwhitecaps = (T * Rwc).broadcast_like(self.Rtoa.reset_coords(drop=True)).transpose(*self.Rtoa.dims)
+
+        db = self.radcalnet_db
+        params = repr({'model': model, 'r_vis': r_vis})
+        db['whitecap_coverage'] = f.squeeze()
+        db['whitecap_coverage'].attrs = {'unit': '-', 'description': 'fraction of the sea surface covered by '
+                                         'whitecaps, 2.95e-6 U^3.52 (Monahan and O\'Muircheartaigh 1980)'}
+        db['Rwc_surface'] = Rwc.transpose('time', 'wl').squeeze()
+        db['Rwc_surface'].attrs = {'unit': '-', 'description': 'whitecap reflectance at the surface, coverage times '
+                                   'the effective foam reflectance (coxmunk.foam)', 'foam': params}
+        db['Rwhitecaps'] = Rwhitecaps.squeeze()
+        db['Rwhitecaps'].attrs = {'unit': '-', 'description': 'whitecap reflectance at top-of-atmosphere '
+                                  '(not included in Rtoa)', 'foam': params}
+        db['Rwhitecaps_unc'] = (coverage_unc * Rwhitecaps).squeeze()
+        db['Rwhitecaps_unc'].attrs = {'unit': '-', 'description': 'uncertainty of the TOA whitecap reflectance: '
+                                      f'{coverage_unc:g} times Rwhitecaps (scatter of the coverage at a given '
+                                      'wind, Gordon and Wang 1994)'}
         self.radcalnet_db = db
         return db
 

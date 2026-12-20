@@ -1,6 +1,6 @@
 numpy
 gasabs>=0.2,<0.5
-coxmunk>=1.9.1,<2
+coxmunk>=1.11.0,<2
 scipy
 pandas>=2.0.3
 xarray
