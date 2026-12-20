@@ -31,8 +31,8 @@ from .lut import WIND, interp_wl_loglog
 from .water import extend_rrs
 from . import coxmunk
 
-#: relative standard uncertainty of the whitecap coverage at a given wind speed: its scatter is of the order of the
-#: coverage itself (Gordon and Wang 1994)
+#: relative standard uncertainty of the whitecap coverage at a given wind speed (its scatter is of the order of the
+#: coverage itself, Gordon and Wang 1994)
 WHITECAP_UNC = 1.
 #: pressure of the Rayleigh optical thickness of the OSOAA runs of the look-up tables (hPa): AP.MOT of the runs is the
 #: Bodhaine et al. (1999) optical thickness at 1015.2 hPa (e.g. 0.360251 at 400 nm against 0.359559 at 1013.25 hPa)
@@ -714,7 +714,7 @@ class Process():
         :param model: spectral factor of the foam, ``'dierssen2019'`` (default, 300--2500 nm) or ``'frouin1996'``
             (up to 1650 nm, NaN beyond)
         :param r_vis: effective reflectance of the foam in the visible (default 0.22, Koepke 1984)
-        :param coverage_unc: relative standard uncertainty of the coverage (default :data:`WHITECAP_UNC`, 1: its
+        :param coverage_unc: relative standard uncertainty of the coverage (default :data:`~radcalnet_oc.process.WHITECAP_UNC`, 1: its
             scatter at a given wind is of the order of the coverage, Gordon and Wang 1994)
         '''
         if model not in FOAM_MODELS:

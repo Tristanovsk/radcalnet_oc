@@ -144,6 +144,11 @@ radcalnet_oc names; ``glint_angle`` keeps the azimuth convention of the look-up 
 .. autodata:: radcalnet_oc.coxmunk.WIND_UNC
 .. autodata:: radcalnet_oc.coxmunk.GLINT_UNC_THRESHOLD
 
+Whitecaps (:py:meth:`Process.compute_whitecaps <radcalnet_oc.process.Process.compute_whitecaps>`, foam model of
+:mod:`coxmunk.foam`):
+
+.. autodata:: radcalnet_oc.process.WHITECAP_UNC
+
 Uncertainty budget
 ------------------
 
