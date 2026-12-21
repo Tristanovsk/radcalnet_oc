@@ -273,11 +273,19 @@ with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next ra
     bands (sza 45°, vza 20-36°, glint angle > 30°), gives f_path 2.05 ± 0.03 at 761 nm against 1.87 for gasabs (aot
     0.05; 1.76 against 1.65 at aot 0.2), higher in every absorbing band: the coupling of gasabs is slightly too
     absorbing, and the share goes the other way, as the EnMAP water data. Two sensors, bands of 1.7 and 8.8 nm,
-    dark water darker than the RT in the deep O2-A band: a common cause is likely (O2 absorption of the direct
-    beam, here Tg 0.217 in gasabs against 0.230 in SOS-ABS at 761 nm with different profiles, to compare on the same
-    profile; spectral responses; radiometry of the deep bands). Also: the ppld table is fitted for aot(550) >= 0.05,
-    and f_path increases as the aot decreases, so pixels of lower aot are clipped to a coupling that is too
-    absorbing.
+    dark water darker than the RT in the deep O2-A band: a common cause is likely (spectral responses, radiometry
+    of the deep bands). Also: the ppld table is fitted for aot(550) >= 0.05, and f_path increases as the aot
+    decreases, so pixels of lower aot are clipped to a coupling that is too absorbing. *Direct-beam O2 on the same
+    profile, done (21 December 2026, same notebook, commit 94ab042)*: gasabs (`o2_lbl_tau.nc`) and the line-resolved set both use the
+    AFGL midlatitude summer profile at 1013 hPa (O2 column 4.51e24 molec cm-2). At the wavenumbers sampled by SOS-ABS,
+    SOS-ABS matches a Beer-Lambert integration of the HITRAN 2012 lines of the reference on the AFGL layers of
+    gasabs within 0.3 % (vertical optical thickness -0.4 %): the RT and its layering are fine. The gasabs table is
+    2.1 % more opaque than HITRAN 2012 (median), band transmittance -2.2 % at 761 nm (FLEX-mode band, air mass 2.42):
+    the line data of HAPI, whose HITRAN edition the table does not record (to add). The earlier 0.217 against 0.230
+    came mostly from the sampling of one wavenumber per 1 cm-1 (+3 % on the band transmittance at 761 nm). The
+    direct-beam O2 is ruled out: gasabs already absorbs 2 % more, the helpful sign, against the 16 % needed by the
+    FLEX pixel in the path reflectance. Plan for the FLEX data (aerosols from the Sentinel-3 tandem, pressure fixed,
+    O2 bands for per-scene self-calibration): Claude Doc "FLEX atmospheric correction over water: retrieval plan".
 24. **Blue bias and pressure.** With the Rayleigh pressure scaling (done, validated with OSOAA), the residual at
     443 nm should decrease by about 0.64 % per % of pressure, but the matchups give -0.11 (t = -0.6), about three
     standard errors away: another blue term correlated with the pressure is likely present (Rrs used at nadir,
