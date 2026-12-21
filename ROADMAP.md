@@ -263,7 +263,21 @@ with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next ra
     (V010502), independent of the signal level; about 8 % left over water with lbl + coupling (apparent f_path
     1.03-1.05 against 1.12-1.20 from SOS-ABS), unexplained (write-up in hGRS,
     docs/source/tutorials/research/o2a_enmap_closure.rst). This decides the O2-A default (lbl or REPTRAN) in radcalnet_oc and hGRS; neither is
-    supported by the corrected water data yet.
+    supported by the corrected water data yet. *Sentinel-3 FLEX mode, same sign (21 December 2026; S3FLEX_ACaqua
+    notebook `atbd_v1.1_figures.ipynb`, commit 50c4c1d)*: on the coccolithophore bloom pixel of the FLEX
+    ATBD (OLCI FLEX-mode bands of 1.72 nm FWHM, aot(550) 0.020, air mass 2.42), lbl + path-length coupling leaves
+    Rrs at -1.6e-3 sr-1 in the 761 nm band (dark water: the atmosphere simulated too bright in the band). Band
+    position (detector lambda0, ±0.1 nm), width (×0.9), pressure (+10 hPa) and the full-range table change it by
+    less than 3e-4; a share of 0.32 of the direct-beam transmittance in the path reflectance makes Rrs smooth
+    through the band (f_path 1.59 at 761 nm). The line-resolved SOS-ABS set above, integrated over the FLEX-mode
+    bands (sza 45°, vza 20-36°, glint angle > 30°), gives f_path 2.05 ± 0.03 at 761 nm against 1.87 for gasabs (aot
+    0.05; 1.76 against 1.65 at aot 0.2), higher in every absorbing band: the coupling of gasabs is slightly too
+    absorbing, and the share goes the other way, as the EnMAP water data. Two sensors, bands of 1.7 and 8.8 nm,
+    dark water darker than the RT in the deep O2-A band: a common cause is likely (O2 absorption of the direct
+    beam, here Tg 0.217 in gasabs against 0.230 in SOS-ABS at 761 nm with different profiles, to compare on the same
+    profile; spectral responses; radiometry of the deep bands). Also: the ppld table is fitted for aot(550) >= 0.05,
+    and f_path increases as the aot decreases, so pixels of lower aot are clipped to a coupling that is too
+    absorbing.
 24. **Blue bias and pressure.** With the Rayleigh pressure scaling (done, validated with OSOAA), the residual at
     443 nm should decrease by about 0.64 % per % of pressure, but the matchups give -0.11 (t = -0.6), about three
     standard errors away: another blue term correlated with the pressure is likely present (Rrs used at nadir,
