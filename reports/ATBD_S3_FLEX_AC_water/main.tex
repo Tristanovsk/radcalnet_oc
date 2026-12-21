@@ -38,7 +38,7 @@
 \fancyhead[R]{\parbox[b]{0.32\textwidth}{\raggedleft\small
   \mbox{Ref. : PHY2FLEX-ATBD-MAG-23}\\
   \mbox{Date : \today}\\
-  \mbox{Issue : V1.1}%
+  \mbox{Issue : V1.2}%
 }}
 \fancyfoot[L]{\raisebox{-0.25\height}{\includegraphics[height=18pt]{magellium.png}}}
 \fancyfoot[C]{\scriptsize\parbox[b]{0.70\textwidth}{\centering ESA \& PHY2FLEX CONSORTIUM UNCLASSIFIED - For ESA \& PHY2FLEX Consortium Official Use Only}}
@@ -54,8 +54,8 @@
   \fancyhead[L]{\parbox[b]{0.64\textwidth}{\raggedright\textbf{\maketitle}}}%
   \fancyhead[R]{\parbox[b]{0.32\textwidth}{\raggedleft\small
     \mbox{Ref. : PHY2FLEX-ATBD-MAG-23}\\
-    \mbox{Date : 16/11/2026}\\
-    \mbox{Issue : V1.1}%
+    \mbox{Date : 21/12/2026}\\
+    \mbox{Issue : V1.2}%
   }}%
   \fancyfoot[L]{\raisebox{-0.25\height}{\includegraphics[height=25pt]{magellium.png}}}%
   \fancyfoot[C]{\scriptsize\parbox[b]{0.70\textwidth}{\centering ESA \& PHY2FLEX CONSORTIUM UNCLASSIFIED - For ESA \& PHY2FLEX Consortium Official Use Only}}%
@@ -114,6 +114,13 @@ water-leaving term and of the downwelling irradiance coupled with the scattering
 SOS-ABS simulations), line-by-line absorption of O$_2$, look-up tables interpolated at the L2A wind speed, remote-sensing
 reflectance corrected for the diffuse transmittances. New sections \ref{sec:o2_lbl} and \ref{sec:coupling}, updated
 equations of Section \ref{sec:practical_rt} and results of Section \ref{sec:performance}. \\
+V1.2 & 21/12/2026 & RadCalNet-OC 1.4 and S3FLEX\_ACaqua 0.2.0 (gaseous absorption from the package gasabs 0.4, sunglint
+and whitecaps from the package coxmunk): path reflectance of the LUT interpolated in log-log space between its wavelength
+nodes, Rayleigh scattering scaled from the pressure of the LUT (1015.2 hPa) to the surface pressure, NO$_2$ column of
+$3\times10^{-6}\ kg\cdot m^{-2}$ (100 times too low in V1.1), heavy-tailed isotropic statistics of the sunglint (Cox-Munk
+Gaussian plus 5\,\% of wide slopes), optional removal of the whitecaps, processing of whole rasters. Figures and results
+of Section \ref{sec:performance} updated (lowered aot of the bloom pixel 0.020 instead of 0.024); gaseous transmittances
+unchanged. \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -651,7 +658,7 @@ R_{rs} = \frac{R_{tot}^{TOA} - T_g^{atm} R_{atm+surf} - T_{dir}(\theta_v)T_{dir}
 \label{eq:rrs_ac}
 \end{equation}
 all the terms being computed at 0.3 nm resolution and convolved with the spectral responses of the sensor. The algorithm is
-implemented in the python package S3FLEX\_ACaqua (version 0.1.0) with the radiative transfer simulator RadCalNet-OC (version 1.1). The implementation of the algorithm is now done for a pixel by pixel approach as a proof-of-concept, future works should include the entire image raster as an input. Nevertheless, a specific module has been implemented to co-registered the Sentinel-3 with FLEX-like images as shown in the next section.
+implemented in the python package S3FLEX\_ACaqua (version 0.2.0) with the radiative transfer simulator RadCalNet-OC (version 1.4). The implementation of the algorithm is now done for a pixel by pixel approach as a proof-of-concept, future works should include the entire image raster as an input. Nevertheless, a specific module has been implemented to co-registered the Sentinel-3 with FLEX-like images as shown in the next section.
 \begin{figure}[htbp!]
     \centering
     \includegraphics[width=1\linewidth]{FLEX_AC_scheme.png}
@@ -679,7 +686,7 @@ To evaluate the performance of the proposed synergistic atmospheric correction, 
 \end{figure}
 
 \subsubsection{Basic pixel processing}
-The full atmospheric correction procedure was applied to several L1C/L2A synergistic images. Here, we illustrate typical results for a given pixel located in a probable coccolithophore bloom (see green dor in Figure \ref{fig:s3_rgb_l2a}). The L2A parameters were used to simulate the different radiometric terms to proceed with retrieval of $R_{rs}$. The retrieved L2A aerosol optical thickness is 0.089, as it can be seen from Figure \ref{fig:basic_pixel_hyp}, this L2A value slightly overestimates the atmospheric reflectance at TOA in the NIR ($\lambda>700nm$) in comparison to the reflectance measured by S3-FLEX-mode (black dots). It is clearly visible when convoluting the hyperspectral simulation at the S3-FLEX-mode spectral characteristics (Figure \ref{fig:basic_pixel_convolved}). To get the final FLEX-mode L2A product, the aot was decreased to 0.024, the value that cancels the mean water-leaving term of the bands beyond 770 nm (outside the O$_2$-A band) where the bloom has a negligible signal, to proceed to final atmospheric correction as shown in figure \ref{fig:FLEX_mode_L2A} for the remote sensing reflectance (Eq. \ref{eq:rrs_ac}) and downwelling irradiance parameters (PAR of 1660 $\mu mol\ photon\cdot m^{-2}\cdot s^{-1}$). In the O$_2$-A band, the retrieved $R_{rs}$ is slightly negative: the band reflectance of these absorption features is very sensitive to the spectral responses of the sensor, modeled here by Gaussian functions. The retrieved $R_{rs}$ is further analyzed in section \ref{sec:compar} against species dependent simulations. The $aot$ overestimation (even small) may induce discrepancies in the FLEX L2A retrieved products, it is then argue that the algorithm should refine the aerosol estimation based on the FLEX data itself.
+The full atmospheric correction procedure was applied to several L1C/L2A synergistic images. Here, we illustrate typical results for a given pixel located in a probable coccolithophore bloom (see green dor in Figure \ref{fig:s3_rgb_l2a}). The L2A parameters were used to simulate the different radiometric terms to proceed with retrieval of $R_{rs}$. The retrieved L2A aerosol optical thickness is 0.089, as it can be seen from Figure \ref{fig:basic_pixel_hyp}, this L2A value slightly overestimates the atmospheric reflectance at TOA in the NIR ($\lambda>700nm$) in comparison to the reflectance measured by S3-FLEX-mode (black dots). It is clearly visible when convoluting the hyperspectral simulation at the S3-FLEX-mode spectral characteristics (Figure \ref{fig:basic_pixel_convolved}). To get the final FLEX-mode L2A product, the aot was decreased to 0.020, the value that cancels the mean water-leaving term of the bands beyond 770 nm (outside the O$_2$-A band) where the bloom has a negligible signal, to proceed to final atmospheric correction as shown in figure \ref{fig:FLEX_mode_L2A} for the remote sensing reflectance (Eq. \ref{eq:rrs_ac}) and downwelling irradiance parameters (PAR of 1660 $\mu mol\ photon\cdot m^{-2}\cdot s^{-1}$). In the O$_2$-A band, the retrieved $R_{rs}$ is slightly negative: the band reflectance of these absorption features is very sensitive to the spectral responses of the sensor, modeled here by Gaussian functions. The retrieved $R_{rs}$ is further analyzed in section \ref{sec:compar} against species dependent simulations. The $aot$ overestimation (even small) may induce discrepancies in the FLEX L2A retrieved products, it is then argue that the algorithm should refine the aerosol estimation based on the FLEX data itself.
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.85\linewidth]{basic_pixel_hyp_simu.png}
@@ -697,11 +704,11 @@ The full atmospheric correction procedure was applied to several L1C/L2A synergi
 \begin{figure}
     \centering
     \includegraphics[width=0.9\linewidth]{basic_pixel_rrs.png}
-    \caption{L2A FLEX-mode output ($R_{rs}$, $E_d$ and $PAR$) retrieved by the developed algorithm applied from the Sentinel-3A L2A atmospheric products but with a lowered value of the aerosol optical thickness (0.024)}
+    \caption{L2A FLEX-mode output ($R_{rs}$, $E_d$ and $PAR$) retrieved by the developed algorithm applied from the Sentinel-3A L2A atmospheric products but with a lowered value of the aerosol optical thickness (0.020)}
     \label{fig:FLEX_mode_L2A}
 \end{figure}
 \subsubsection{Pixel impacted by sunglint}\label{sec:sunglint_pixel}
-The same procedure was applied to a Sentinel-3 FLEX-mode pixel impacted by sunglint (red dot in Fig. \ref{fig:s3_rgb_l2a}) including sunglint computation based on geometry and wind speed (here 6.2 $m\cdot s^{-1}$, isotropic Cox-Munk statistics). The L2A product indicates a high value of 0.3 for the aerosol optical thickness. However, as it can be readily seen in Fig. \ref{fig:sunglint_pixel}, the top-of-atmosphere simulation for $aot=0.3$ provides significantly higher reflectances than that measured for this pixel. In version 1.1, the L2A wind speed is used consistently for the sky reflection (LUT) and for the sunglint: the simulation then exceeds the measured reflectance beyond 770 nm for all the aerosol optical thicknesses (0.036 for $aot=0.01$ against 0.032 measured). In version 1.0, the sunglint of this figure was computed for a wind speed of 4 $m\cdot s^{-1}$, which led to $aot \approx 0.1$; with this wind speed, version 1.1 gives the same result. Both the aerosol optical thickness of the L2A product and the sunglint reflectance predicted from the L2A wind speed are therefore biased for this pixel. The overestimation of $aot$ is typical of the aerosol retrieval algorithm applied to bright sunglinted pixels. This one of the limitation of the current approach linked to potentially biased L2A products as input for the atmospheric correction. As a perspective of this work, we propose to develop and implement a second step within the algorithm to re-estimate aerosol parameters based on a non-linear approach including a specific constrain on the "non-negativity" of the retrieved $R_{rs}$ (see section \ref{sec:perspectives}).
+The same procedure was applied to a Sentinel-3 FLEX-mode pixel impacted by sunglint (red dot in Fig. \ref{fig:s3_rgb_l2a}) including sunglint computation based on geometry and wind speed (here 6.2 $m\cdot s^{-1}$, heavy-tailed isotropic statistics of the RadCalNet-OC products: Cox-Munk Gaussian plus 5\,\% of wide slopes). The L2A product indicates a high value of 0.3 for the aerosol optical thickness. However, as it can be readily seen in Fig. \ref{fig:sunglint_pixel}, the top-of-atmosphere simulation for $aot=0.3$ provides significantly higher reflectances than that measured for this pixel. In version 1.1, the L2A wind speed is used consistently for the sky reflection (LUT) and for the sunglint: the simulation then exceeds the measured reflectance beyond 770 nm for all the aerosol optical thicknesses (0.036 for $aot=0.01$ against 0.032 measured). In version 1.0, the sunglint of this figure was computed for a wind speed of 4 $m\cdot s^{-1}$, which led to $aot \approx 0.1$; with this wind speed, version 1.1 gives the same result. Both the aerosol optical thickness of the L2A product and the sunglint reflectance predicted from the L2A wind speed are therefore biased for this pixel. The overestimation of $aot$ is typical of the aerosol retrieval algorithm applied to bright sunglinted pixels. This one of the limitation of the current approach linked to potentially biased L2A products as input for the atmospheric correction. As a perspective of this work, we propose to develop and implement a second step within the algorithm to re-estimate aerosol parameters based on a non-linear approach including a specific constrain on the "non-negativity" of the retrieved $R_{rs}$ (see section \ref{sec:perspectives}).
 
 \begin{figure}[H]
     \centering
@@ -713,7 +720,7 @@ The same procedure was applied to a Sentinel-3 FLEX-mode pixel impacted by sungl
 
 
 \subsubsection{Comparison with water optics simulations}\label{sec:compar}
-We provide here a comparison of the retrieved $R_{rs}$ from S3-FLEX-mode with theoretical $R_{rs}$  simulated with the package \textit{InvRrs} (Harmel, \textit{in prep.}). The retrieved $R_{rs}$ is that of version 1.1 (Figure \ref{fig:FLEX_mode_L2A}, $aot=0.024$), corrected for the diffuse transmittances; in version 1.0, the water-leaving term at the TOA was divided by $\pi$ only, which gave a $R_{rs}$ about 30\,\% lower at 500 nm. The Fig. \ref{fig:invRrs} shows the satellite data after atmospheric correction of a pixel in the middle of a bloom most likely composed of \textit{emiliania huxleyi} species in the North see (green dot in Fig. \ref{fig:s3_rgb_l2a}). Simulations were performed for the absorption coefficient of CDOM equal to 0.015 $m^{-1}$ at  440 nm, suspended particulate matter of 2 $mg\cdot m^{-3}$ and various concentration of chlorophyll-a for six different phytoplankton species. Interestingly, the only species whose simulations follow the spectral shape of the satellite data is \textit{emiliania huxleyi} (EMI): the best fit in the bands of 500 to 750 nm (outside the O$_2$-B band) is obtained for a chlorophyll-a concentration of about 1.2 $mg\cdot m^{-3}$ (0.5 $mg\cdot m^{-3}$ with the $R_{rs}$ of version 1.0), with a root mean square difference of 29\,\% of the mean $R_{rs}$, against 60\,\% for the other species, which cannot reproduce the green maximum at any concentration. The retrieved $R_{rs}$ remains above the simulations between 500 and 550 nm, which suggests a larger backscattering of the bloom (e.g., detached coccoliths) than in the simulated settings.  
+We provide here a comparison of the retrieved $R_{rs}$ from S3-FLEX-mode with theoretical $R_{rs}$  simulated with the package \textit{InvRrs} (Harmel, \textit{in prep.}). The retrieved $R_{rs}$ is that of version 1.1 (Figure \ref{fig:FLEX_mode_L2A}, $aot=0.020$), corrected for the diffuse transmittances; in version 1.0, the water-leaving term at the TOA was divided by $\pi$ only, which gave a $R_{rs}$ about 30\,\% lower at 500 nm. The Fig. \ref{fig:invRrs} shows the satellite data after atmospheric correction of a pixel in the middle of a bloom most likely composed of \textit{emiliania huxleyi} species in the North see (green dot in Fig. \ref{fig:s3_rgb_l2a}). Simulations were performed for the absorption coefficient of CDOM equal to 0.015 $m^{-1}$ at  440 nm, suspended particulate matter of 2 $mg\cdot m^{-3}$ and various concentration of chlorophyll-a for six different phytoplankton species. Interestingly, the only species whose simulations follow the spectral shape of the satellite data is \textit{emiliania huxleyi} (EMI): the best fit in the bands of 500 to 750 nm (outside the O$_2$-B band) is obtained for a chlorophyll-a concentration of about 1.2 $mg\cdot m^{-3}$ (0.5 $mg\cdot m^{-3}$ with the $R_{rs}$ of version 1.0), with a root mean square difference of 29\,\% of the mean $R_{rs}$, against 61\,\% for the other species, which cannot reproduce the green maximum at any concentration. The retrieved $R_{rs}$ remains above the simulations between 500 and 550 nm, which suggests a larger backscattering of the bloom (e.g., detached coccoliths) than in the simulated settings.  
  \begin{figure}[H]
     \centering
     \includegraphics[width=0.95\linewidth]{Rrs_simu_basic_pixel.png}
