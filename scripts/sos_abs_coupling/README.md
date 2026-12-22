@@ -52,7 +52,16 @@ section *Coupling of absorption and scattering*). They are not part of the packa
                                                       # eta of R0, A, Ed -> gas_coupling_no2.csv
    ```
 
-5. **Slides** (optional): `slides/extract_figures.py` extracts the figures of the executed notebook,
+5. **Window 698-712 nm** (OLCI Oa11, MSI B5; gap of set v2, run on 2026-12-22 with SOS-ABS e29919f, results in
+   `/data/sos_abs_coupling/v2_700`): same grid and parameters as v2, every 0.5 nm, with some v2 wavelengths as a check:
+
+   ```bash
+   SOS_ABS_ROOT=<compiled checkout> python run_700.py data/v2_700 data/v2_700/cache 16   # 6400 runs, 23 min
+   python bridge.py data/v2_700                                      # same results as v2 at the common wavelengths
+   python fit_700.py data/v2_700 H2O-700 698 712 h2o700.csv H2O-720   # rows of gasabs gas_coupling_ppld_h2o700.csv
+   ```
+
+6. **Slides** (optional): `slides/extract_figures.py` extracts the figures of the executed notebook,
    `slides/make_slides.js` builds the deck (generated files ignored).
 
 ## Tracked results
