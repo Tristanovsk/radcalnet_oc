@@ -264,18 +264,20 @@ with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next ra
     1.03-1.05 against 1.12-1.20 from SOS-ABS), unexplained (write-up in hGRS,
     docs/source/tutorials/research/o2a_enmap_closure.rst). This decides the O2-A default (lbl or REPTRAN) in radcalnet_oc and hGRS; neither is
     supported by the corrected water data yet. *Sentinel-3 FLEX mode, same sign (21 December 2026; S3FLEX_ACaqua
-    notebook `atbd_v1.1_figures.ipynb`, commit 50c4c1d)*: on the coccolithophore bloom pixel of the FLEX
-    ATBD (OLCI FLEX-mode bands of 1.72 nm FWHM, aot(550) 0.020, air mass 2.42), lbl + path-length coupling leaves
-    Rrs at -1.6e-3 sr-1 in the 761 nm band (dark water: the atmosphere simulated too bright in the band). Band
-    position (detector lambda0, ±0.1 nm), width (×0.9), pressure (+10 hPa) and the full-range table change it by
-    less than 3e-4; a share of 0.32 of the direct-beam transmittance in the path reflectance makes Rrs smooth
-    through the band (f_path 1.59 at 761 nm). The line-resolved SOS-ABS set above, integrated over the FLEX-mode
-    bands (sza 45°, vza 20-36°, glint angle > 30°), gives f_path 2.05 ± 0.03 at 761 nm against 1.87 for gasabs (aot
-    0.05; 1.76 against 1.65 at aot 0.2), higher in every absorbing band: the coupling of gasabs is slightly too
-    absorbing, and the share goes the other way, as the EnMAP water data. Two sensors, bands of 1.7 and 8.8 nm,
-    dark water darker than the RT in the deep O2-A band: a common cause is likely (spectral responses, radiometry
-    of the deep bands). Also: the ppld table is fitted for aot(550) >= 0.05, and f_path increases as the aot
-    decreases, so pixels of lower aot are clipped to a coupling that is too absorbing. *Direct-beam O2 on the same
+    notebook `atbd_v1.1_figures.ipynb`, commit 50c4c1d; numbers corrected 22 December 2026, commit b35f9ac, after the
+    TOA reflectance of the stacked FLEX-mode product was found 22-27 % too low, pi L / F0 without 1/mu0)*: on the
+    coccolithophore bloom pixel of the FLEX ATBD (OLCI FLEX-mode bands of 1.72 nm FWHM, aot(550) 0.073 from the
+    black NIR, L2A 0.089, air mass 2.42), lbl + path-length coupling leaves Rrs at -1.7e-3 sr-1 in the 761 nm band
+    (dark water: the atmosphere simulated too bright in the band; 1.1 sigma below zero with the coupling uncertainty).
+    Band position (detector lambda0, ±0.1 nm), width (×0.9), pressure (+10 hPa) and the full-range table change it by
+    less than 4e-4; a share of 0.28 of the direct-beam transmittance in the path reflectance makes Rrs smooth
+    through the band (O2-A rms 5.4 -> 2.1e-4 sr-1; f_path 1.63 at 761 nm). The line-resolved SOS-ABS set above,
+    integrated over the FLEX-mode bands (sza 45°, vza 20-36°, glint angle > 30°), gives f_path 2.05 ± 0.03 at 761 nm
+    against 1.87 for gasabs (aot 0.05; 1.76 against 1.65 at aot 0.2), higher in every absorbing band: the coupling of
+    gasabs is slightly too absorbing, and the share goes the other way, as the EnMAP water data. Two sensors, bands
+    of 1.7 and 8.8 nm, dark water darker than the RT in the deep O2-A band: a common cause is likely (spectral
+    responses, radiometry of the deep bands). Also: the ppld table is fitted for aot(550) >= 0.05, and f_path
+    increases as the aot decreases, so pixels of lower aot are clipped to a coupling that is too absorbing. *Direct-beam O2 on the same
     profile, done (21 December 2026, same notebook, commit 94ab042)*: gasabs (`o2_lbl_tau.nc`) and the line-resolved set both use the
     AFGL midlatitude summer profile at 1013 hPa (O2 column 4.51e24 molec cm-2). At the wavenumbers sampled by SOS-ABS,
     SOS-ABS matches a Beer-Lambert integration of the HITRAN 2012 lines of the reference on the AFGL layers of
@@ -283,7 +285,7 @@ with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next ra
     2.1 % more opaque than HITRAN 2012 (median), band transmittance -2.2 % at 761 nm (FLEX-mode band, air mass 2.42):
     the line data of HAPI, whose HITRAN edition the table does not record (to add). The earlier 0.217 against 0.230
     came mostly from the sampling of one wavenumber per 1 cm-1 (+3 % on the band transmittance at 761 nm). The
-    direct-beam O2 is ruled out: gasabs already absorbs 2 % more, the helpful sign, against the 16 % needed by the
+    direct-beam O2 is ruled out: gasabs already absorbs 2 % more, the helpful sign, against the 13 % needed by the
     FLEX pixel in the path reflectance. Plan for the FLEX data (aerosols from the Sentinel-3 tandem, pressure fixed,
     O2 bands for per-scene self-calibration): Claude Doc "FLEX atmospheric correction over water: retrieval plan".
 24. **Blue bias and pressure.** With the Rayleigh pressure scaling (done, validated with OSOAA), the residual at
@@ -441,24 +443,17 @@ with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next ra
     the OLCI Oa7 ratios (task 31); add a band-dependent reconstruction term to the uncertainty budget (task 17)
     from the leave-one-band-out errors; report it to invRrs if the model shape is the cause.
     *Sentinel-3 FLEX mode, 601-621 nm (22 December 2026; S3FLEX_ACaqua notebook `atbd_v1.1_figures.ipynb`, commit
-    20c65e4)*: on the coccolithophore bloom pixel of the FLEX ATBD, the retrieved Rrs at 601, 616 and 621 nm is
-    about 5 sigma below every invRrs simulation (14 HABLAB species, 5 water parameters), with every aerosol model
-    of the LUT. Test independent of the aerosols, the glint and smooth offsets of the correction: notch N of the mean
-    of the three bands below the 586-697 nm line, against the red slope Rrs(586) - Rrs(697), compared with invRrs
-    simulations of the same slope (water gives a notch by itself, through the 600 nm rise of the water absorption, so
-    a 586-682 line test is biased). 80 clear-water pixels of the scene (no L1 flag, Rtoa(778) < 0.025, interior of a
-    5 x 5 block of a 50-pixel grid, out of cloud shadows): all below every simulation, by 3.5e-4 sr-1 (IQR
-    3.0-4.2e-4), about 3 % of the TOA signal of these bands; sunglint pixel 3.6-4.1e-4 (aot 0.02-0.2, glint scaled
-    to cancel the NIR water term); bloom pixel 11.6e-4, of which the band-level part is about 30 %. Ozone does not
-    make it (doubling the column gives half of the notch), nor the water vapour: most likely a relative calibration
-    or solar-flux error of the FLEX-mode bands at 601-621 nm against 586 and 697 nm. Caveat from this task: invRrs
-    already overestimates 620 nm on measured spectra (15-27 %), which makes the reference notch too shallow; for
-    dark water that is at most about 1e-4 of the 3.5e-4, but it may be part of the bloom remainder. Side results:
-    clear water of the scene has Rrs(551) near zero and Rrs(586) < Rrs(697) for 56 % of the pixels (the visible
-    reads low on a broader scale), and the darkest pixels, along the cloud edges, are below the simulated atmosphere
-    without aerosols (shadows). Next: other FLEX-mode scenes; a relative gain per band from clear water in the
-    per-scene self-calibration of the FLEX plan (Claude Doc "FLEX atmospheric correction over water: retrieval
-    plan").
+    b35f9ac)*: with the corrected TOA reflectance (see task 26: the stacked FLEX-mode product lacks 1/mu0), the best
+    invRrs fit of the coccolithophore bloom pixel (14 HABLAB species, 5 water parameters, RMSD 3.1 %) stays 2.4-2.6
+    sigma above the retrieved Rrs at 601, 616 and 621 nm, the sign of this task. A test independent of the aerosols,
+    the glint and smooth offsets of the correction (notch of the mean of the three bands below the 586-697 nm line,
+    against the red slope Rrs(586) - Rrs(697), compared with invRrs simulations of the same slope) shows no
+    band-level error: 80 clear-water pixels of the scene follow the simulations (median excess -0.3e-4 sr-1, IQR
+    -0.9 to +0.7e-4), as 80 pixels of another acquisition (30 July 2018, western Mediterranean, read from the
+    FX1-FX3 products: +1.2e-4); the bloom pixel is within the simulated range. The deficit of 3.5e-4 sr-1 found first
+    (commit 20c65e4, ROADMAP ed8d17d) was an artefact of the missing 1/mu0, which leaves in Rrs a fraction of the
+    spectral features of the TOA signal (ozone Chappuis band, water absorption at 600 nm). The bloom residual at
+    601-621 nm thus adds to the evidence of an invRrs excess near 620 nm.
 34. ~~**Whitecaps.**~~ *Done* (20 December 2026, release 1.4.0). `Process.compute_whitecaps` (or
     `execute(whitecaps='dierssen2019')`): coverage 2.95e-6 U^3.52 (Monahan and O'Muircheartaigh 1980) times the
     foam reflectance of `coxmunk.foam` (coxmunk 1.11.0: 0.22 in the visible, Koepke 1984, times the spectral factor
