@@ -440,6 +440,25 @@ with 8 alongside, 24 and 26; then 15, 17 and 28; 33 (adjacency) with the next ra
     hyperspectral Rrs (HYPERNETS at VEIT, task 18) and on other sites and seasons; look for a 620 nm signature in
     the OLCI Oa7 ratios (task 31); add a band-dependent reconstruction term to the uncertainty budget (task 17)
     from the leave-one-band-out errors; report it to invRrs if the model shape is the cause.
+    *Sentinel-3 FLEX mode, 601-621 nm (22 December 2026; S3FLEX_ACaqua notebook `atbd_v1.1_figures.ipynb`, commit
+    20c65e4)*: on the coccolithophore bloom pixel of the FLEX ATBD, the retrieved Rrs at 601, 616 and 621 nm is
+    about 5 sigma below every invRrs simulation (14 HABLAB species, 5 water parameters), with every aerosol model
+    of the LUT. Test independent of the aerosols, the glint and smooth offsets of the correction: notch N of the mean
+    of the three bands below the 586-697 nm line, against the red slope Rrs(586) - Rrs(697), compared with invRrs
+    simulations of the same slope (water gives a notch by itself, through the 600 nm rise of the water absorption, so
+    a 586-682 line test is biased). 80 clear-water pixels of the scene (no L1 flag, Rtoa(778) < 0.025, interior of a
+    5 x 5 block of a 50-pixel grid, out of cloud shadows): all below every simulation, by 3.5e-4 sr-1 (IQR
+    3.0-4.2e-4), about 3 % of the TOA signal of these bands; sunglint pixel 3.6-4.1e-4 (aot 0.02-0.2, glint scaled
+    to cancel the NIR water term); bloom pixel 11.6e-4, of which the band-level part is about 30 %. Ozone does not
+    make it (doubling the column gives half of the notch), nor the water vapour: most likely a relative calibration
+    or solar-flux error of the FLEX-mode bands at 601-621 nm against 586 and 697 nm. Caveat from this task: invRrs
+    already overestimates 620 nm on measured spectra (15-27 %), which makes the reference notch too shallow; for
+    dark water that is at most about 1e-4 of the 3.5e-4, but it may be part of the bloom remainder. Side results:
+    clear water of the scene has Rrs(551) near zero and Rrs(586) < Rrs(697) for 56 % of the pixels (the visible
+    reads low on a broader scale), and the darkest pixels, along the cloud edges, are below the simulated atmosphere
+    without aerosols (shadows). Next: other FLEX-mode scenes; a relative gain per band from clear water in the
+    per-scene self-calibration of the FLEX plan (Claude Doc "FLEX atmospheric correction over water: retrieval
+    plan").
 34. ~~**Whitecaps.**~~ *Done* (20 December 2026, release 1.4.0). `Process.compute_whitecaps` (or
     `execute(whitecaps='dierssen2019')`): coverage 2.95e-6 U^3.52 (Monahan and O'Muircheartaigh 1980) times the
     foam reflectance of `coxmunk.foam` (coxmunk 1.11.0: 0.22 in the visible, Koepke 1984, times the spectral factor
