@@ -52,7 +52,7 @@ def test_provenance(clear_water):
     attrs = clear_water.radcalnet_db.attrs
     assert attrs['radcalnet_oc_version'].startswith(radcalnet_oc.__version__)
     assert attrs['o2_model'] == 'lbl' and attrs['gas_coupling'] == 'path_length'
-    assert attrs['gas_coupling_table'] == 'gas_coupling_ppld.csv'
+    assert attrs['gas_coupling_table'] == 'gas_coupling_ppld_h2o700.csv'
     assert attrs['rrs_extension'] == 'pure_water' and attrs['solar_database'] == 'tsis'
     assert attrs['rayleigh_pressure'] == 1
     assert attrs['default_wind'] == 2.
@@ -175,11 +175,14 @@ def test_gas_coupling(clear_water, o2_model, coupling):
     process.execute()
     eff, ref = process.radcalnet_db, dec.radcalnet_db
     assert np.isfinite(eff.Rtoa).all()
-    for lo, hi in [(400, 680), (700, 710), (740, 755), (840, 885), (1000, 1100)]:
+    # 698-712 nm: window of the path-length table only (gasabs >= 0.5)
+    uncoupled, windows = [(400, 680), (740, 755), (840, 885), (1000, 1100)], [(686, 696), (759, 770), (815, 830), (930, 950)]
+    (windows if coupling == 'path_length' else uncoupled).append((700, 710))
+    for lo, hi in uncoupled:
         for name in ('Rtoa', 'Ratm', 'Ed'):
             np.testing.assert_allclose(eff[name].sel(wl=slice(lo, hi)), ref[name].sel(wl=slice(lo, hi)),
                                        rtol=1e-10)
-    for lo, hi in [(686, 696), (759, 770), (815, 830), (930, 950)]:
+    for lo, hi in windows:
         band = slice(lo, hi)
         assert float(eff.Ratm.sel(wl=band).mean()) > float(ref.Ratm.sel(wl=band).mean())
         assert float(eff.Rtoa.sel(wl=band).mean()) > float(ref.Rtoa.sel(wl=band).mean())

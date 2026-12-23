@@ -439,8 +439,12 @@ of the distribution of the absorber paths crossed by its photons. With a Gamma d
 
 which tends to :math:`T_g(\eta m)` when :math:`s^2 \to 0` and decreases as a power law in the saturated lines.
 :math:`\eta` and :math:`s^2` are linear in :math:`m - 2`, :math:`\tau_{550} - 0.1` and :math:`\ln(U/2)` per
-absorption window and term (table ``gasabs/data/gas_coupling_ppld.csv``, ``gasabs.GasCoupling.path_length``).
-They are fitted on the same SOS-ABS simulations, whose CKD intervals are first decomposed into sums of
+absorption window and term (table ``gasabs/data/gas_coupling_ppld_h2o700.csv``, ``gasabs.GasCoupling.path_length``). The windows are
+those of the effective air masses and, since gasabs 0.5, 698-712 nm (H\ :sub:`2`\ O; OLCI Oa11, MSI B5), where the former
+table (``gas_coupling_ppld.csv``) left the transmittance of the direct beam: the TOA reflectance over water increases by
+1-2 % in these bands. The coefficients of this window are fitted for an aerosol scale height of 2 km; for 1 km, the effect of the
+coupling is 14-18 % smaller at an AOT(550) of 0.15 and about 5 % at 0.05.
+The coefficients are all fitted on SOS-ABS simulations, whose CKD intervals are first decomposed into sums of
 exponentials :math:`T_g(m) = \sum_i a_i e^{-\tau_i m}` from the direct-beam transmittance at 15 air masses
 (:math:`T_{term} = \sum_i a_i (1 + s^2 \eta \tau_i m)^{-1/s^2}`, script ``scripts/sos_abs_coupling/ppld.py``).
 The model being monochromatic, it is applied channel by channel to the REPTRAN table (a channel is a single

@@ -7,7 +7,15 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
-The values of the products are unchanged.
+**The products change at 698-712 nm** (OLCI Oa11, Sentinel-2 B5...) with the default `gas_coupling='path_length'`; the
+other wavelengths are unchanged.
+
+### Changed
+- `gasabs>=0.5,<0.6` (was `>=0.2,<0.5`): the default photon path-length table is `gas_coupling_ppld_h2o700.csv`, with a
+  window at 698-712 nm, where the transmittance of the direct beam was used for the scattered light. Clear-water template,
+  10 nm band at 709 nm: `Rtoa` and `Ratm` up to +1.8 %; 687 nm, whose response reaches the window: +0.02 %.
+  `gas_coupling='effective_air_mass'` and `'decoupled'` are unchanged. The attribute `gas_coupling_table` of the products
+  gives the table. Regression reference updated.
 
 ### Fixed
 
