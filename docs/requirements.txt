@@ -8,7 +8,7 @@ sphinx-copybutton
 sphinxcontrib-mermaid
 myst-nb
 myst-parser
-linkify-it-py
+linkify-it-py<3 # 3.0 has no pretest(), called by markdown-it-py 4.4
 
 
 jupyter
