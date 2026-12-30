@@ -41,8 +41,8 @@ INPUT_UNC = {'aot550': ('abs', 0.01),
 #: table of the model gap (glint level x sun zenith class x band), made from the Sentinel-2 matchups by
 #: ``scripts/s2_toa_matchup/residual_budget.py --glint-min 0 --model-table``
 MODEL_UNC_FILE = files('radcalnet_oc.data.auxdata') / 'model_uncertainty_s2.csv'
-#: lower bounds of the perturbed inputs
-LOWER_BOUND = {'aot550': 0., 'tcwv': 0., 'tco3': 0., 'wind': 0., 'Rrs': 0.}
+#: bounds of the perturbed inputs (wind: range of the look-up tables)
+BOUNDS = {'aot550': (0., None), 'tcwv': (0., None), 'tco3': (0., None), 'wind': (0.5, 16.), 'Rrs': (0., None)}
 
 
 MODEL_DESCRIPTION = {'glint': ' (ensemble of slope statistics and wind)',
@@ -57,12 +57,22 @@ def _perturbed(input_db, name, kind, value, sign, Rrs_name='Rrs'):
     x = db[var]
     dx = value * np.abs(x) if kind == 'rel' else value
     new = x + sign * dx
-    if name in LOWER_BOUND:
-        new = new.clip(min=LOWER_BOUND[name])
+    if name in BOUNDS:
+        new = new.clip(*BOUNDS[name])
     db[var] = new.assign_attrs(x.attrs)
     if name == 'aot550' and 'aot865' in db:  # keep the AOT spectrum (same Angstrom exponent)
-        db['aot865'] = db['aot865'] * (new / x).fillna(1.)
+        db['aot865'] = db['aot865'] * (new / x.where(x > 0)).fillna(1.)
     return db
+
+
+def _step(plus, minus, var, kind, value, x):
+    '''
+    Factor of the difference of the two perturbed runs: 1/2, or more when a bound shortened the perturbation, so that
+    it is the sensitivity to the input times its standard uncertainty.
+    '''
+    dx = value * np.abs(x) if kind == 'rel' else value
+    done = plus[var] - minus[var]
+    return xr.where(done > 0, dx / done.where(done > 0), 0.5)
 
 
 def glint_level(flags):
@@ -110,12 +120,14 @@ def model_uncertainty(db, table=MODEL_UNC_FILE):
                         dims=flags.dims + ('wl',))
 
 
-def uncertainty_budget(process, inputs=None, glint=True, Rrs_name='Rrs', model=True, whitecaps=True):
+def uncertainty_budget(process, inputs=None, glint=True, Rrs_name=None, model=True, whitecaps=True):
     '''
     Uncertainty budget of the TOA reflectance of a :py:class:`~radcalnet_oc.process.Process` already executed.
 
     For each input of ``inputs``, the simulation is run again with the input shifted by plus and minus its
-    standard uncertainty (other inputs and aerosol mixture unchanged) and ``u_<input> = |Rtoa(+) - Rtoa(-)| / 2``.
+    standard uncertainty (other inputs and aerosol mixture unchanged) and ``u_<input> = |Rtoa(+) - Rtoa(-)| / 2``
+    (a perturbation limited by a bound of the input, :data:`BOUNDS`, e.g. for a very small AOT, is scaled to the full
+    standard uncertainty).
     With ``glint`` and if :py:meth:`~radcalnet_oc.process.Process.compute_sunglint` was run, ``u_glint`` is
     ``Rglint_unc`` (half range of the plausible slope statistics, treated as a standard uncertainty: on the
     Sentinel-2 matchups, twice its value covers 61--77 % of the glint residuals). With ``whitecaps`` and if
@@ -132,11 +144,13 @@ def uncertainty_budget(process, inputs=None, glint=True, Rrs_name='Rrs', model=T
     :param whitecaps: include the uncertainty of the whitecaps
     :param model: include the model gap per sunglint level and sun zenith angle (:py:func:`model_uncertainty`,
         ``u_model``), if :py:meth:`~radcalnet_oc.process.Process.compute_sunglint` was run
-    :param Rrs_name: name of the remote-sensing reflectance in the input dataset
+    :param Rrs_name: name of the remote-sensing reflectance in the input dataset (default: the one of ``process``)
+    :raises ValueError: no term to combine (``inputs`` empty and neither glint, whitecaps nor model gap)
     :return: ``process.radcalnet_db`` with the variables ``u_<term>``, ``u_total`` and ``u_total_rel`` (spectral)
         and the attribute ``uncertainty_inputs``
     '''
     inputs = INPUT_UNC if inputs is None else inputs
+    Rrs_name = process.Rrs_name if Rrs_name is None else Rrs_name
     db = process.radcalnet_db
     aerosol_combination = process.lut.aerosol_combination
     # the perturbed runs share the LUT and gas objects of the process: their state is restored at the end
@@ -151,14 +165,18 @@ def uncertainty_budget(process, inputs=None, glint=True, Rrs_name='Rrs', model=T
             if var not in input_db:
                 logger.warning(f'uncertainty budget: {var} not in the input dataset, skipped')
                 continue
-            R = []
+            R, runs = [], []
             for sign in (1, -1):
                 p = copy.copy(process)
                 p.input_db = _perturbed(input_db, name, kind, value, sign, Rrs_name)
                 p.set_param(Rrs_name=Rrs_name)
                 p.execute(aerosol_combination=aerosol_combination)
                 R.append(p.Rtoa.reset_coords(drop=True))
-            terms[name] = (np.abs(R[0] - R[1]) / 2).squeeze()
+                runs.append(p.input_db)
+            step = 0.5
+            if name in BOUNDS and name != 'Rrs':
+                step = _step(*runs, var, kind, value, input_db[var]).reset_coords(drop=True)
+            terms[name] = (np.abs(R[0] - R[1]) * step).transpose(*R[0].dims).squeeze()
     finally:
         for obj, state in states.items():
             obj.__dict__.clear()
@@ -170,6 +188,9 @@ def uncertainty_budget(process, inputs=None, glint=True, Rrs_name='Rrs', model=T
         terms['whitecaps'] = db.Rwhitecaps_unc
     if model and 'glint_flags' in db:
         terms['model'] = model_uncertainty(db).reset_coords(drop=True)
+    if not terms:
+        raise ValueError('uncertainty budget without any term: give inputs, or run compute_sunglint or '
+                         'compute_whitecaps before')
     total = None
     for name, u in terms.items():
         u = u.transpose(*[d for d in db.Rtoa.dims if d in u.dims])

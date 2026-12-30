@@ -238,7 +238,9 @@ Kurucz), and
 
    d^{2}(J) = {} & 1.00011 + 0.034221\cos\Theta + 0.00128\sin\Theta \\
    & + 0.000719\cos 2\Theta + 0.000077\sin 2\Theta,
-   \qquad \Theta = \frac{2\pi J}{365}.
+   \qquad \Theta = \frac{2\pi (J-1)}{365}
+
+(Spencer, 1971; :math:`J = 1` on 1 January).
 
 Downwelling irradiance at the surface
 -------------------------------------
@@ -514,7 +516,7 @@ atmosphere is described by an external mixture of these models with proportions
    X(\lambda, \tau_a) = \sum_k f_k\, X_k(\lambda, \tau_a).
 
 The proportions can be retrieved from the AERONET spectral aerosol optical thickness with
-``gasabs.Aerosol``. The
+:py:class:`radcalnet_oc.Aerosol <radcalnet_oc.kernel.Aerosol>`. The
 measured AOT is normalized by its value at the reference wavelength,
 :math:`\tilde{\tau}_a(\lambda) = \tau_a(\lambda)/\tau_a(\lambda_{ref})`, and fitted with the
 normalized AOT spectra :math:`\tilde{\tau}_k` of three models (desert, maritime clean and
@@ -718,10 +720,10 @@ and the distribution follows a Gram-Charlier expansion (convention of Munk, 2009
    :label: gram_charlier
 
    p(\xi, \eta) = \frac{e^{-(\xi^2+\eta^2)/2}}{2\pi\sigma_{up}\sigma_{cr}}
-   & \Big[ 1 + \frac{c_{12}}{2}\,\xi(1-\eta^2) - \frac{c_{30}}{6}\,\xi(3-\xi^2)
-   + \frac{c_{40}}{24}(3 - 6\xi^2 + \xi^4) \\
+   & \Big[ 1 + \frac{c_{12}}{2}\,\xi(1-\eta^2) + \frac{c_{30}}{6}\,\xi(3-\xi^2)
+   + \frac{c_{04}}{24}(3 - 6\xi^2 + \xi^4) \\
    & + \frac{c_{22}}{4}(1-\xi^2)(1-\eta^2)
-   + \frac{c_{04}}{24}(3 - 6\eta^2 + \eta^4) \Big].
+   + \frac{c_{40}}{24}(3 - 6\eta^2 + \eta^4) \Big].
 
 The skewness and peakedness coefficients depend on the selected statistics:
 
@@ -846,8 +848,6 @@ foam and the sky light reflected by the foam are neglected. The whitecaps agains
 are compared in the research tutorial of coxmunk, `whitecap_foam
 <https://coxmunk.readthedocs.io/en/latest/tutorials/research/whitecap_foam.html>`_.
 
-.. _spectral_convolution:
-
 Uncertainty budget
 ------------------
 
@@ -870,7 +870,7 @@ model gap was derived from simulations without whitecaps, so that the last two p
 .. math::
    :label: u_total
 
-   u_{total}(\lambda) = \sqrt{\sum_i u_i^2(\lambda) + u_{glint}^2(\lambda) + u_{model}^2(\lambda)}.
+   u_{total}(\lambda) = \sqrt{\sum_i u_i^2(\lambda) + u_{glint}^2(\lambda) + u_{whitecaps}^2(\lambda) + u_{model}^2(\lambda)}.
 
 **Model gap per sunglint level and sun zenith angle.** :math:`u_{model}`
 (:py:func:`~radcalnet_oc.uncertainty.model_uncertainty`, table ``data/auxdata/model_uncertainty_s2.csv``) is the part
@@ -900,6 +900,8 @@ transmittances (``Process(rayleigh_pressure=True)``, default ``settings: rayleig
 from the wavelength nodes of the tables (about 0.87 in the blue, 1 beyond 1000 nm), i.e. :math:`\pm`\ 1.3 % of the
 TOA reflectance at 412--443 nm for :math:`\pm`\ 20 hPa.
 
+.. _spectral_convolution:
+
 Spectral convolution
 --------------------
 
@@ -911,6 +913,20 @@ function :math:`S_b` of each band :math:`b` of the satellite sensor:
    :label: convolution
 
    X_b = \frac{\int X(\lambda)\, S_b(\lambda)\, d\lambda}{\int S_b(\lambda)\, d\lambda}.
+
+This is the band value of a radiance or an irradiance. The band **reflectance** of a sensor is the ratio of its band radiance to
+the band solar irradiance, i.e. the mean of the reflectance weighted by :math:`E_0`:
+
+.. math::
+   :label: convolution_e0
+
+   R_b = \frac{\int R(\lambda)\, E_0(\lambda)\, S_b(\lambda)\, d\lambda}{\int E_0(\lambda)\, S_b(\lambda)\, d\lambda},
+
+computed with the argument ``E0`` of ``convolve`` and ``convolve2`` (e.g.
+``spectral.convolve2(db.Rtoa, E0=db.E0)``). For clear water, the two differ by up to 0.8 % for the Sentinel-2 bands (B1
+:math:`-0.4`, B2 :math:`+0.7`, B8 :math:`+0.8` %), 0.4 % for OLCI (Oa01), and 0.3 % at 400 nm for bands of 10 nm. The bands of the
+command line (``--bands``) and of the RadCalNet-OC products follow Eq. :eq:`convolution` for all the variables, without
+:math:`E_0`.
 
 The tabulated spectral response functions of the instrument, when available (e.g. those published by the
 space agencies for Sentinel-2/MSI, Sentinel-3/OLCI or PACE/OCI), are used with

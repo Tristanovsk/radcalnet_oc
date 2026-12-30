@@ -82,6 +82,23 @@ def open_lut(path):
     return OPEN_LUTS[key].copy()
 
 
+def interp_wl(da, wl, method='quadratic'):
+    '''
+    Interpolate `da` in wavelength, spectrum by spectrum for the missing values: a spectrum with a missing value (e.g. a
+    measurement without AOT, or a viewing angle out of the range of the tables) gives NaN and the others are not
+    affected. (The spline interpolation of scipy gives NaN for **all** the spectra as soon as one value is missing.)
+
+    :param da: :py:class:`xarray.DataArray` with the dimension ``wl``
+    :param wl: wavelengths of the result (same unit as ``da.wl``)
+    :param method: interpolation method of :py:meth:`xarray.DataArray.interp`
+    :return: `da` at the wavelengths `wl`
+    '''
+    valid = da.notnull().all('wl')
+    if bool(valid.all()):
+        return da.interp(wl=wl, method=method)
+    return da.where(valid, 0.).interp(wl=wl, method=method).where(valid)
+
+
 def interp_wl_loglog(da, wl, method='quadratic'):
     r'''
     Interpolate `da` in wavelength in log-log space: :math:`\ln y` against :math:`\ln \lambda`.
@@ -102,9 +119,36 @@ def interp_wl_loglog(da, wl, method='quadratic'):
     out = np.exp(log_da.interp(wl=np.log(wl_out.astype(float)), method=method))
     out = out.assign_coords(wl=wl if isinstance(wl, xr.DataArray) and wl.dims == ('wl',) else wl_out)
     if not bool(positive.all()):
-        out = out.where(positive, da.interp(wl=wl_out, method=method))
+        out = out.where(positive, interp_wl(da, wl_out, method=method))
     out.attrs = da.attrs
     return out
+
+
+def check_aerosol_combination(aerosol_combination):
+    '''
+    Proportions of the aerosol models as a :py:class:`xarray.DataArray` with a ``model`` dimension, after checking
+    that they are finite, non-negative and sum to 1 (within 1e-3) at every time.
+
+    :param aerosol_combination: proportion of each aerosol model of ``config.yml`` (``settings: aerosol_models``):
+        list, tuple, array or :py:class:`xarray.DataArray` with a ``model`` dimension
+    :raises ValueError: wrong number of models or invalid proportions (the look-up tables are combined linearly:
+        proportions that do not sum to 1 would scale the simulated signal)
+    '''
+    if not isinstance(aerosol_combination, xr.DataArray):
+        values = np.asarray(aerosol_combination, dtype=float)
+        if values.shape != (len(AEROSOL_MODELS),):
+            raise ValueError(f'aerosol_combination needs {len(AEROSOL_MODELS)} values, one per model '
+                             f'({", ".join(AEROSOL_MODELS)}), not an array of shape {values.shape}')
+        aerosol_combination = xr.DataArray(values, coords={'model': AEROSOL_MODELS}, dims='model')
+    if 'model' not in aerosol_combination.dims:
+        raise ValueError(f'aerosol_combination needs a "model" dimension, not {aerosol_combination.dims}')
+    total = aerosol_combination.sum('model', skipna=False)
+    invalid = (aerosol_combination < -1e-6).any('model') | ~(np.abs(total - 1) <= 1e-3)
+    if bool(invalid.any()):
+        raise ValueError(f'aerosol_combination: the proportions must be non-negative and sum to 1 (invalid for '
+                         f'{int(invalid.sum())} of {invalid.size} mixture(s), sum '
+                         f'{float(total.min()):g} to {float(total.max()):g})')
+    return aerosol_combination
 
 
 def wind_weights(wind, nodes):
@@ -305,12 +349,14 @@ class LUT:
             their wind nodes (0.5-16 m s-1, out-of-range values clipped)
         :param sza: solar zenith angles (deg)
         :param vza: viewing zenith angles (deg)
-        :param azi: relative azimuth angles (deg)
+        :param azi: relative azimuth angles (deg); those out of 0-360 deg are folded in this range for the
+            interpolation
         :param aot_refs: reference aerosol optical thicknesses at 550 nm of the interpolated tables
         :param TLu_exponent: exponent :math:`\gamma` of the radiance transmittance,
             :math:`t^{\uparrow} = (T^{\uparrow})^{\gamma}`
         :param aerosol_combination: proportion of each aerosol model of ``config.yml``
-            (``settings: aerosol_models``), list, array or :py:class:`xarray.DataArray`
+            (``settings: aerosol_models``), list, array or :py:class:`xarray.DataArray`; they must sum to 1
+            (:py:func:`check_aerosol_combination`)
 
         Sets the attributes:
 
@@ -323,12 +369,7 @@ class LUT:
         '''
         logger.debug('LUT preparation')
 
-        if isinstance(aerosol_combination, (list, np.ndarray)):
-            aerosol_combination = xr.DataArray(aerosol_combination, coords={'model': AEROSOL_MODELS})
-        elif not isinstance(aerosol_combination, xr.DataArray):
-            logger.error("error in aerosol_combination parameter, should be numpy or xr.DataArray")
-            return
-
+        aerosol_combination = check_aerosol_combination(aerosol_combination)
         self.aerosol_combination = aerosol_combination
 
         # the models of null proportion do not contribute to the mixture: they are not read nor interpolated
@@ -336,11 +377,20 @@ class LUT:
         other_dims = [dim for dim in aerosol_combination.dims if dim != 'model']
         used = (aerosol_combination != 0).any(other_dims) if other_dims else aerosol_combination != 0
         models = aerosol_combination.model.values[used.values]
-        if len(models) == 0:
-            models = aerosol_combination.model.values
         aerosol_combination = aerosol_combination.sel(model=models)
 
         aero_lut = self.aero_lut
+        missing = [model for model in models if model not in aero_lut.model.values]
+        if missing:
+            raise ValueError(f'aerosol model(s) {", ".join(missing)} not in the look-up table {self.lut_file}'
+                             + (': light LUT of the package, download the full LUT with `radcalnet_oc_config --download`'
+                                if self.lut_file == LUT_FILE_BACKUP else ''))
+        # azimuths folded in the range of the table (0-360 deg)
+        azi_out, azi_values = azi, np.atleast_1d(azi)
+        folded = (azi_values < 0) | (azi_values > 360)
+        if folded.any():
+            azi_values = np.where(folded, np.mod(azi_values, 360.), azi_values)
+            azi = azi_values
         # linear interpolation in wind speed: weights of the bracketing wind nodes of each table
         self.wind = wind
         w_toa = wind_weights(wind, self.aero_lut.wind.values)
@@ -402,6 +452,11 @@ class LUT:
         self.vzas = self.Rdiff_lut.vza.values
         self.azis = self.Rdiff_lut.azi.values
         self.aot_refs = self.Rdiff_lut.aot_ref.values
+
+        if folded.any():   # azimuths of the caller
+            coords = {'azi': np.atleast_1d(azi_out)}
+            self.Rray, self.Rdiff_lut = (x.assign_coords(coords) for x in (self.Rray, self.Rdiff_lut))
+            self.azis = self.Rdiff_lut.azi.values
 
         _auxdata = AuxData(wl=self.wl)  # wl=masked.wl)
         self.sunglint_eps = _auxdata.sunglint_eps  # ['mean'].interp(wl=wl)
@@ -1010,6 +1065,14 @@ class Spectral():
             signal_int = signal_int.assign_coords(band=('wl', self.band))
         return signal_int
 
+    def _convolve_e0(self, signal, E0, weights):
+        '''Band average of a reflectance weighted by the solar irradiance ``E0``, Eq. :eq:`convolution_e0`.'''
+        E0 = E0.reset_coords(drop=True)
+        if E0.sizes['wl'] != signal.sizes['wl'] or not np.array_equal(E0.wl.values, signal.wl.values):
+            raise ValueError('E0 must be given on the wavelengths of the signal')
+        product = (signal.astype(np.float64) * E0).transpose(*signal.dims, ...)
+        return self.convolve_nd(product, weights) / self.convolve_nd(E0.astype(np.float64), weights)
+
     def plot_rsr(self,
                  expon=None):
         '''
@@ -1038,7 +1101,8 @@ class Spectral():
                   name='signal',
                   expon=3,
                   threshold=1e-4,
-                  info=None):
+                  info=None,
+                  E0=None):
         '''
         Convolve a signal with super-Gaussian spectral responses of the bands, Eq. :eq:`convolution`, or
         with the tabulated responses (:py:meth:`from_srf`).
@@ -1049,6 +1113,9 @@ class Spectral():
             tabulated responses
         :param threshold: the responses below this fraction of their maximum are ignored
         :param info: not used (the attributes of ``signal`` are kept)
+        :param E0: solar irradiance on the same ``wl`` grid (e.g. ``radcalnet_db.E0`` or ``Process.F0``), to weight
+            a **reflectance** as a sensor does, Eq. :eq:`convolution_e0`; None (default) for the mean of the
+            signal, Eq. :eq:`convolution` (radiances and irradiances)
         :return: band values: :py:class:`xarray.DataArray` for a 1-D signal, :py:class:`xarray.Dataset` with
             one variable for a multidimensional signal; the ``wl`` coordinate gives the central wavelengths
         '''
@@ -1056,7 +1123,10 @@ class Spectral():
         attrs = signal.attrs
         name = signal.name if signal.name is not None else name
         weights = self.weights(signal.wl.values, expon=expon, threshold=threshold)
-        if signal.ndim == 1:
+        if E0 is not None:
+            signal_int = self._convolve_e0(signal, E0, weights)
+            signal_int = signal_int.rename(name) if signal.ndim == 1 else signal_int.to_dataset(name=name)
+        elif signal.ndim == 1:
             signal_int = self.convolve_nd(signal.reset_coords(drop=True), weights).rename(name)
         else:
             # to handle multidimensional xarray: convolution of each spectrum
@@ -1069,7 +1139,8 @@ class Spectral():
                  signal,
                  name='signal',
                  info=None,
-                 threshold=None):
+                 threshold=None,
+                 E0=None):
         '''
         Convolve a signal with Gaussian spectral responses of the bands, Eq. :eq:`convolution`, or with the
         tabulated responses (:py:meth:`from_srf`).
@@ -1079,12 +1150,16 @@ class Spectral():
         :param info: attributes of the output
         :param threshold: the responses below this fraction of their maximum are ignored (None: whole
             responses)
+        :param E0: solar irradiance weighting a **reflectance**, as in :py:meth:`convolve2`
         :return: band values, :py:class:`xarray.DataArray` (with an extra ``variable`` dimension of size 1
             for a multidimensional signal); the ``wl`` coordinate gives the central wavelengths
         '''
 
         weights = self.weights(signal.wl.values, threshold=threshold)
-        if signal.ndim == 1:
+        if E0 is not None:
+            signal_int = self._convolve_e0(signal, E0, weights)
+            signal_int = signal_int.rename(name) if signal.ndim == 1 else signal_int.to_dataset(name=name).to_dataarray()
+        elif signal.ndim == 1:
             signal_int = self.convolve_nd(signal.reset_coords(drop=True), weights).rename(name)
         else:
             # to handle multidimensional xarray: convolution of each spectrum

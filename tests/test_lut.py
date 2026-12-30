@@ -155,6 +155,40 @@ def test_convolution_threshold_relative_to_peak():
         assert abs((kept.max() - kept.min()) / 2 - expected) <= 0.5
 
 
+def test_convolution_reflectance_weighted_by_e0():
+    """Band reflectance of a sensor: ratio of the band radiance to the band irradiance."""
+    wl = np.arange(400., 520., 0.5)
+    E0 = xr.DataArray(1000. + 5 * (wl - 400.), coords={'wl': wl}, dims='wl')
+    R = xr.DataArray(np.stack([0.2 * (wl / 443.) ** -4, 0.1 * (wl / 443.) ** -1]), coords={'time': [0, 1], 'wl': wl},
+                     dims=('time', 'wl'), name='R')
+    spectral = Spectral(np.array([443., 490.]), 20.)
+    expected = spectral.convolve2((R * E0).rename('R')).R / spectral.convolve2(E0)
+    got = spectral.convolve2(R, E0=E0).R
+    assert got.dims == R.dims
+    np.testing.assert_allclose(got, expected, rtol=1e-6)
+    np.testing.assert_allclose(spectral.convolve2(R[0], E0=E0), expected[0], rtol=1e-6)
+    # irradiance growing with the wavelength, reflectance decreasing: lower than the plain mean
+    assert (got < spectral.convolve2(R).R).all()
+    gauss = spectral.convolve(R, E0=E0).squeeze('variable')
+    np.testing.assert_allclose(gauss, (spectral.convolve(R * E0) / spectral.convolve(E0)).squeeze('variable'), rtol=1e-6)
+    # one irradiance per time
+    np.testing.assert_allclose(spectral.convolve2(R, E0=E0 * xr.DataArray([1., 2.], dims='time')).R, got, rtol=1e-6)
+    with pytest.raises(ValueError, match='wavelengths of the signal'):
+        spectral.convolve2(R, E0=E0[1:])
+
+
+@pytest.mark.parametrize('combination', [[0, .5, 0, 0, 0, 0], [0, 1, 0, 1, 0, 0], [0, 1.5, 0, -.5, 0, 0],
+                                         [0, np.nan, 0, 1, 0, 0], [0.5, 0.5], 1.])
+def test_aerosol_combination_invalid(light_lut, combination):
+    with pytest.raises(ValueError, match='aerosol_combination'):
+        light_lut.lut_preparation(aerosol_combination=combination)
+
+
+def test_aerosol_model_not_in_light_lut(light_lut):
+    with pytest.raises(ValueError, match='WASO_rh0 not in the look-up table'):
+        light_lut.lut_preparation(aerosol_combination=[0, 0, 0, 0.5, 0, 0.5])
+
+
 def test_convolution_from_srf():
     """Tabulated responses (from_srf) give the same band values as the modelled responses they sample;
     centroid, FWHM and band names are taken from the table."""

@@ -8,16 +8,52 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [Unreleased]
 
 **The products change at 698-712 nm** (OLCI Oa11, Sentinel-2 B5...) with the default `gas_coupling='path_length'`; the
-other wavelengths are unchanged.
+other wavelengths are unchanged. **The direct glint changes in the O2 bands**, and `E0` and `Ed` by less than 0.1 % (below).
+
+### Added
+- `Spectral.convolve` and `convolve2`: argument `E0`, to weight a reflectance by the solar irradiance, as the band
+  reflectance of a sensor (up to 0.8 % on the Sentinel-2 bands for clear water). The default is unchanged.
 
 ### Changed
 - `gasabs>=0.5,<0.6` (was `>=0.2,<0.5`): the default photon path-length table is `gas_coupling_ppld_h2o700.csv`, with a
   window at 698-712 nm, where the transmittance of the direct beam was used for the scattered light. Clear-water template,
-  10 nm band at 709 nm: `Rtoa` and `Ratm` up to +1.8 %; 687 nm, whose response reaches the window: +0.02 %.
+  10 nm band at 709 nm: `Rtoa` and `Ratm` up to +1.8 %; 10 nm products at 700 nm: `Ratm` up to
+  +4.4 %, `Rtoa` up to +4.0 % (reference of the verification kit, VEIT, v1.2.0: 700 and 710 nm are out of its 0.1 % tolerance); 687 nm, whose response reaches the window: +0.02 %.
   `gas_coupling='effective_air_mass'` and `'decoupled'` are unchanged. The attribute `gas_coupling_table` of the products
   gives the table. Regression reference updated.
 
 ### Fixed
+
+- `compute_sunglint`: the glint is attenuated by the gaseous transmittance of the whole Sun-surface-sensor path (`Tg_du`),
+  as documented, and no more by the product of the one-way transmittances, too low in the O2 bands computed line by line.
+  10 nm products: `Rglint` up to +2.7 % at 690 nm and +2.5 % at 760 nm, `Rtoa_glint` up to +0.8 %; at 2.5 nm of
+  resolution, up to +8.7 % and +2.2 % at 761 nm. `Rtoa` and the bands without O2 absorption are unchanged.
+- `Misc.earth_sun_correction`: the day angle of Spencer (1971) is null on 1 January (`2 pi (J - 1) / 365`, was one day
+  off): `D2`, `E0` and `Ed` up to 0.06 %; the reflectances are unchanged.
+- **A missing AOT, or an AOT above 0.8, in one measurement removed the water-leaving signal of all the measurements
+  simulated with it**: `Rtoa` was equal to `Ratm`, without a message (one AOT missing out of 3, clear-water template:
+  -20 % at 443 nm for the others). The spectra are now interpolated independently (`lut.interp_wl`): the measurement
+  concerned is NaN, the others are unchanged. `Ed` of a measurement without AOT is NaN (was taken from its neighbours), and
+  a spectrum without any valid `Rrs` gives a NaN `Rtoa` (was `Ratm`).
+- AOT between 0.8 and the maximum of the look-up table (1.5) is simulated. `Process.check_inputs` logs the number of
+  measurements without AOT or `Rrs`, or out of the range of the look-up tables. Azimuths out of 0-360 deg are folded.
+- `aerosol_combination`: an error is raised for proportions that are negative, missing or do not sum to 1; tuples are
+  accepted (they were ignored, and the former mixture used), as well as an explicit message for the models
+  that the light look-up table does not have.
+- `make_products`: the monthly cache is completed when the period is extended (a month cached for 10 days gave these 10
+  days only); the cache and the daily files made with other settings (versions, look-up table, options, glint
+  statistics) raise an error instead of being mixed; new filter settings are applied to the filtered files already
+  written; months or chunks of one measurement are kept; the exit status is 1 when a month failed.
+- `uncertainty_budget`: uses the `Rrs_name` of the process; a perturbation shortened by a bound of the input (small AOT,
+  wind close to the limits of the tables) is scaled to the full uncertainty; clear error without any term.
+- `Process.lut_preparation` and `get_downwelling_irradiance`: one spectrum per measurement, identical to the `Ed` of
+  `execute` (was a table of rounded sun zenith angles, without the surface pressure).
+- `Aerosol`: bands missing at the edges are left out of the fit (was "Residuals are not finite"), and the number of
+  missing spectra is logged.
+- `toa_lut_doi` is `unknown` for a look-up table other than the one of the Zenodo record.
+- invRrs 1.5 is the minimum version (sediment shape `atd_ext:0.5`), numpy 2.0 the minimum version of `requirements.txt`.
+- Documentation: Gram-Charlier equation (sign of c30, axes of c40 and c04), whitecap term of the total uncertainty, link
+  to the section on the spectral convolution.
 
 - `Reconstruction.reconstruct`: the warning on the fits stopped by `max_nfev` said "last values kept"; it now says
   that the values of the last iteration are returned with `success=False`. `products.simulate_month` drops these

@@ -222,6 +222,78 @@ def test_aerosol_combination_argument():
     process = Process()
     process.execute(aerosol_combination=[0, 0, 0, 1, 0, 0])
     np.testing.assert_array_equal(process.radcalnet_db.aerosol_combination.values, [0, 0, 0, 1, 0, 0])
+    # on an executed process, whatever the type: the new mixture is used
+    maritime = process.radcalnet_db.Rtoa.copy()
+    process.execute(aerosol_combination=(0, 0, 1, 0, 0, 0))
+    assert float(np.abs(process.radcalnet_db.Rtoa / maritime - 1).sel(wl=865, method='nearest').max()) > 0.01
+    with pytest.raises(ValueError, match='sum to 1'):
+        process.execute(aerosol_combination=[0, 0.5, 0, 0, 0, 0])
+
+
+def test_missing_inputs(caplog):
+    """A measurement without Rrs or AOT gives NaN, not a partial signal, and leaves the others unchanged."""
+    input_db = xr.open_dataset(CLEAR_WATER).isel(time=slice(0, 4)).load()
+    reference = Process(input_db=input_db)
+    reference.execute()
+    db = input_db.copy(deep=True)
+    db['Rrs'][{'time': 1}] = np.nan
+    db['aot550'][{'time': 2}] = np.nan
+    for extension in ('pure_water', 'zero'):
+        process = Process(input_db=db, rrs_extension=extension)
+        with caplog.at_level('WARNING'):
+            process.execute()
+        out = process.radcalnet_db
+        assert out.Rtoa.isel(time=[1, 2]).isnull().all() and out.Rtoa.isel(time=[0, 3]).notnull().all()
+        assert out.Ed.isel(time=2).isnull().all() and out.Ed.isel(time=[0, 1, 3]).notnull().all()
+        assert '1 of 4 measurement(s) without any Rrs value' in caplog.text and 'without AOT(550)' in caplog.text
+        if extension == 'pure_water':
+            xr.testing.assert_equal(out.Rtoa.isel(time=[0, 3]), reference.radcalnet_db.Rtoa.isel(time=[0, 3]))
+
+
+def test_aot_above_reference_nodes(caplog):
+    """AOT between 0.8 and the maximum of the tables is simulated, without changing the other measurements."""
+    input_db = xr.open_dataset(CLEAR_WATER).isel(time=slice(0, 3)).load()
+    reference = Process(input_db=input_db)
+    reference.execute()
+    db = input_db.copy(deep=True)
+    top = float(reference.lut.aero_lut.aot_ref.max())
+    db['aot550'][{'time': 1}] = 0.95 * top
+    db['aot550'][{'time': 2}] = top + 0.1
+    process = Process(input_db=db)
+    with caplog.at_level('WARNING'):
+        process.execute()
+    R = process.radcalnet_db.Rtoa
+    assert R.isel(time=1).notnull().all() and R.isel(time=2).isnull().all()
+    assert float(R.isel(time=1).sel(wl=865, method='nearest')) > float(R.isel(time=0).sel(wl=865, method='nearest'))
+    xr.testing.assert_equal(R.isel(time=0), reference.radcalnet_db.Rtoa.isel(time=0))
+    assert f'above {top:g}' in caplog.text
+
+
+def test_geometry_out_of_range(caplog):
+    """Azimuths are folded in 0-360 deg (coordinates of the caller kept); a warning for a too large viewing angle."""
+    input_db = xr.open_dataset(CLEAR_WATER).isel(time=slice(0, 2))
+    R = {}
+    for azi in ([-90., 0.], [90., 0.]):
+        process = Process(input_db=input_db, vza=angles('vza', [10., 80.]), azi=angles('azi', azi))
+        with caplog.at_level('WARNING'):
+            process.execute(sunglint='cm_iso_mix')
+        R[azi[0]] = process.radcalnet_db
+    assert list(R[-90.].azi) == [-90., 0.] and R[-90.].Rtoa.sel(vza=10.).notnull().all()
+    for name in ('Rtoa', 'Rglint'):
+        np.testing.assert_allclose(R[-90.][name], R[90.][name], rtol=1e-6)
+    assert 'viewing zenith angle' in caplog.text
+
+
+def test_downwelling_irradiance_alone():
+    """lut_preparation then get_downwelling_irradiance give the Ed of execute, one spectrum per measurement."""
+    input_db = xr.open_dataset(CLEAR_WATER).isel(time=slice(0, 3))
+    process = Process(input_db=input_db)
+    process.lut_preparation()
+    process.get_downwelling_irradiance()
+    reference = Process(input_db=input_db)
+    reference.execute()
+    assert set(process.Ed.dims) == {'time', 'wl'}
+    np.testing.assert_allclose(process.Ed.transpose('time', 'wl'), reference.radcalnet_db.Ed, rtol=1e-6, atol=1e-12)
 
 
 def test_aerosol_combination_varying_with_time():
@@ -315,19 +387,23 @@ def test_sunglint_output(glint_run):
 
 
 def test_sunglint_toa_formula(glint_run):
-    """Rglint = Tg_d Tg_u exp(-(tau_r + tau_a) (1/mu0 + 1/muv)) Rg_surface, as in the matchup script."""
+    """Rglint = Tg_du exp(-(tau_r + tau_a) (1/mu0 + 1/muv)) Rg_surface, with the gaseous transmittance of the whole
+    Sun-surface-sensor path (not the product of the one-way ones, different in the line-by-line O2 bands)."""
     p = glint_run
     db = p.radcalnet_db
     t, v, a = 0, 1, 0
     sza, vza = float(p.sza[t]), float(p.vza[v])
     Rg = radcalnet_oc.Sunglint(sza, vza, 180. - float(p.azi[a])).sunglint(float(p.wind[t]), stats='cm_iso_mix')[0]
-    wl = 1610.
-    tau_r = float(p.lut.rot.interp(wl=wl)) * float(p.input_db.pressure[t]) / 1013.25
-    tau_a = float(p.lut.aot_lut.interp(aot_ref=float(p.aot550[t])).interp(wl=wl, method='quadratic'))
-    Tg = float((p.Tg_d * p.Tg_u).isel(time=t).sel(vza=vza).sel(wl=wl, method='nearest'))
-    expected = Tg * np.exp(-(tau_r + tau_a) * (1 / np.cos(np.radians(sza)) + 1 / np.cos(np.radians(vza)))) * Rg
-    got = float(db.Rglint.isel(time=t, vza=v, azi=a).sel(wl=wl, method='nearest'))
-    assert got == pytest.approx(expected, rel=1e-3)
+    tau_r, tau_a = p.optical_thickness()
+    tau = (tau_r + tau_a).isel(time=t)
+    Tdir = np.exp(-tau * (1 / np.cos(np.radians(sza)) + 1 / np.cos(np.radians(vza))))
+    two_way = p.Tg_du.isel(time=t).sel(vza=vza)
+    got = db.Rglint.isel(time=t, vza=v, azi=a)
+    np.testing.assert_allclose(got, two_way * Tdir * Rg, rtol=1e-3, atol=1e-12)
+    # the product of the one-way transmittances is different in the O2-A band, and equal at 1610 nm
+    ratio = (p.Tg_d * p.Tg_u).isel(time=t).sel(vza=vza) / two_way
+    assert float(np.abs(ratio.sel(wl=slice(759, 770)) - 1).max()) > 0.05
+    assert float(ratio.sel(wl=1610., method='nearest')) == pytest.approx(1, abs=1e-6)
 
 
 def test_sunglint_flags(glint_run):
@@ -473,6 +549,24 @@ def test_boa_irradiance_needs_execute():
         Process(input_db=input_db, vza=angles('vza', [0.]), azi=angles('azi', [90.])).boa_irradiance()
 
 
+def test_uncertainty_budget_inputs():
+    """Name of Rrs of the process, perturbations limited by a bound scaled to the full uncertainty, empty budget."""
+    from radcalnet_oc.uncertainty import uncertainty_budget
+    input_db = xr.open_dataset(CLEAR_WATER).isel(time=slice(0, 2)).load()
+    input_db['Rrs_3'] = 3 * input_db.Rrs
+    input_db['aot550'][:] = [0.002, 0.012]
+    at = dict(wl=865., method='nearest')
+    process = Process(input_db=input_db, Rrs_name='Rrs_3')
+    process.execute()
+    db = uncertainty_budget(process, inputs={'Rrs': ('rel', 0.05), 'aot550': ('abs', 0.01)})
+    water = (process.Rtoa - process.Ratm).sel(wl=560., method='nearest').squeeze()
+    np.testing.assert_allclose(db.u_Rrs.sel(wl=560., method='nearest'), 0.05 * water, rtol=1e-3)
+    u = db.u_aot550.sel(**at).values
+    assert u[0] == pytest.approx(u[1], rel=0.1)       # 0-0.012 and 0.002-0.022: about the same sensitivity
+    with pytest.raises(ValueError, match='without any term'):
+        uncertainty_budget(process, inputs={})
+
+
 def test_model_uncertainty(glint_run):
     """Model gap per sunglint level and sun zenith angle: defined everywhere, larger for the near-specular and high
     glint than without glint at 865 nm, interpolated between the bands of the table and constant beyond."""
@@ -493,7 +587,9 @@ def test_model_uncertainty(glint_run):
     assert float(spec.sel(wl=400., method='nearest')) == pytest.approx(float(spec.sel(wl=443., method='nearest')), rel=0.05)
     lo, hi = sorted([float(spec.sel(wl=w, method='nearest')) for w in (665., 865.)])
     assert lo - 1e-9 <= float(spec.sel(wl=760., method='nearest')) <= hi + 1e-9
-    assert int(flags) >= 0
+    # value of the table for the level and the sun zenith angle of the measurement
+    row = t[(t.wl == 865) & (t.level == str(glint_level(flags))) & (t.sza_min <= float(flags.sza)) & (t.sza_max > float(flags.sza))]
+    assert float(spec.sel(wl=865., method='nearest')) == pytest.approx(float(row.u_model.iloc[0]), rel=0.02)
 
 
 @pytest.fixture(scope='module')
