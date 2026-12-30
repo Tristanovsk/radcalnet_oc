@@ -51,7 +51,7 @@ class ConfiguredGaseousTransmittance(gasabs.GaseousTransmittance):
     DEFAULT_O2_MODEL = O2_MODEL
 
 
-# names of the gas code moved to gasabs (radcalnet_oc 1.3): deprecated aliases, removed in radcalnet_oc 1.4
+# names of the gas code moved to gasabs (radcalnet_oc 1.3): deprecated aliases, to be removed in a later release
 _MOVED = {'Gases': gasabs.Gases,
           'O2LineByLine': gasabs.O2LineByLine,
           'GasCoupling': gasabs.GasCoupling,
@@ -64,7 +64,7 @@ _MOVED = {'Gases': gasabs.Gases,
 
 def __getattr__(name):
     if name in _MOVED:
-        warnings.warn(f'radcalnet_oc.kernel.{name} is deprecated: use gasabs.{name} (removed in radcalnet_oc 1.4)',
+        warnings.warn(f'radcalnet_oc.kernel.{name} is deprecated: use gasabs.{name}',
                       DeprecationWarning, stacklevel=2)
         return _MOVED[name]
     raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
@@ -96,7 +96,9 @@ class Aerosol:
         r'''
         :param naot_db: normalized aerosol optical thickness
             :math:`\tau_a(\lambda)/\tau_a(\lambda_{ref})`, :py:class:`xarray.DataArray` with a ``time``
-            dimension and a spectral dimension; missing values are interpolated along the wavelengths and time
+            dimension and a spectral dimension; missing values are interpolated along the wavelengths, then
+            time (the number of spectra without any value is logged at ``WARNING`` level); those left at the edges
+            are not used in the fit
         :param naot_lut: normalized aerosol optical thickness of the aerosol models (dimensions ``model``,
             ``wl``), e.g. ``LUT().naot_lut``
         :param wl_dimension: name of the spectral dimension of ``naot_db``
@@ -108,7 +110,15 @@ class Aerosol:
         # replace NaN for further least_square optimization
         self.naot_db = self.naot_db.interpolate_na('wl')
         if "time" in self.naot_db.dims:
+            empty = self.naot_db.isnull().all('wl')
+            if bool(empty.any()):
+                logger.warning(f'aerosol mixture: {int(empty.sum())} of {empty.size} AOT spectra missing, '
+                               f'interpolated or taken from the nearest time')
             self.naot_db = self.naot_db.interpolate_na('time')
+            # first or last spectra missing: nearest spectrum
+            if bool(empty.any()) and not bool(empty.all()):
+                nearest = self.naot_db.interpolate_na('time', method='nearest', fill_value='extrapolate')
+                self.naot_db = self.naot_db.where(~self.naot_db.isnull().all('wl'), nearest)
 
         # get normalized aot for aerosol model fitting
         self.naot_lut = naot_lut
@@ -158,10 +168,13 @@ class Aerosol:
 
         xarr = []
         for time, naot in self.naot_db.groupby('time'):
-            naot = naot.squeeze()
+            naot = naot.squeeze().values
+            valid = np.isfinite(naot)
+            if valid.sum() < 3:
+                raise ValueError(f'aerosol mixture: fewer than 3 valid AOT bands at {time}')
             p0 = [0., 0.5, 0.5]
             res = least_squares(self.cost_func, p0,
-                                args=(self.naot_lut, naot),
+                                args=(self.naot_lut[:, valid], naot[valid]),
                                 bounds=([0, 0, 0], [1, 1, 1]))
             res.x = res.x / np.sum(res.x)
             # results are time, the proportion of each aerosol model, array ends with the remaining cost
@@ -241,7 +254,7 @@ class Misc:
         :param dayofyear: day of year (1--366)
         :return: correction factor, to multiply the solar irradiance at mean Earth-Sun distance by
         '''
-        theta = 2. * np.pi * dayofyear / 365
+        theta = 2. * np.pi * (dayofyear - 1) / 365
         d2 = (1.00011 + 0.034221 * np.cos(theta) + 0.00128 * np.sin(theta) +
               0.000719 * np.cos(2 * theta) + 0.000077 * np.sin(2 * theta))
         return d2

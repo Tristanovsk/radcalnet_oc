@@ -114,16 +114,16 @@ Rtoa = process.radcalnet_db.Rtoa
 
 # band-averaged TOA reflectance
 spectral = radoc.Spectral(central_wl=np.array([443., 490., 560., 665., 865.]), fwhm=20.)
-Rtoa_bands = spectral.convolve2(Rtoa).Rtoa
+Rtoa_bands = spectral.convolve2(Rtoa, E0=process.radcalnet_db.E0).Rtoa   # weighted by the solar irradiance
 ```
 
 ### From AERONET-OC data to the RadCalNet-OC products
 
 With the AERONET-OC database ([aeronet-oc-db](https://pypi.org/project/aeronet-oc-db/), on PyPI) and
-[invRrs](https://github.com/Tristanovsk/invRrs) 1.4 (from GitHub):
+[invRrs](https://github.com/Tristanovsk/invRrs) 1.6 (1.5 at least, from GitHub):
 
 ```bash
-pip install "git+https://github.com/Tristanovsk/invRrs.git@v1.4.0"
+pip install "git+https://github.com/Tristanovsk/invRrs.git@v1.6.2"
 pip install "radcalnet_oc[invrrs,aeronet]"     # also installs aeronet-oc-db from PyPI
 ```
 

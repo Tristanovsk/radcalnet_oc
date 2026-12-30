@@ -50,6 +50,8 @@ Look-up tables and auxiliary data
 
    radcalnet_oc.lut.open_lut
    radcalnet_oc.lut.interp_wl_loglog
+   radcalnet_oc.lut.interp_wl
+   radcalnet_oc.lut.check_aerosol_combination
 
 Remote-sensing reflectance
 --------------------------
@@ -161,6 +163,8 @@ Uncertainty budget
 
 .. autodata:: radcalnet_oc.uncertainty.INPUT_UNC
 
+.. autodata:: radcalnet_oc.uncertainty.BOUNDS
+
 Spectral response of the sensors
 --------------------------------
 
@@ -210,6 +214,8 @@ Daily products of an AERONET-OC site (module ``radcalnet_oc.products``, command 
    radcalnet_oc.products.simulate_month
    radcalnet_oc.products.to_10nm
    radcalnet_oc.products.write_daily
+   radcalnet_oc.products.expected_settings
+   radcalnet_oc.products.check_settings
    radcalnet_oc.products.glint_ok
    radcalnet_oc.products.glint_filtered
    radcalnet_oc.products.daily_file

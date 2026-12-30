@@ -186,7 +186,9 @@ class Reconstruction:
         :param band_dim: name of the dimension of the bands in ``Rrs``
         :return: :py:class:`xarray.Dataset` with ``Rrs`` and ``Rrs_nadir`` (time, wl), the retrieved
             parameters, ``rmsd``
-            (root mean square difference with the measured bands, sr-1) and ``success``
+            (root mean square difference with the measured bands, sr-1) and ``success`` (False for a fit
+            stopped by ``max_nfev``, its values being those of the last iteration, and for a spectrum not fitted:
+            fewer than ``min_bands`` bands or ``sza`` above ``max_sza``, NaN values)
         '''
         Rrs = Rrs.transpose('time', band_dim)
         bands = Rrs[band_dim].values.astype(float)
@@ -228,7 +230,7 @@ class Reconstruction:
         nfail = int((~success & np.isfinite(rmsd)).sum())
         if nfail:
             logger.warning(f'Rrs reconstruction: fit not converged for {nfail} spectrum(s) '
-                           f'(max_nfev={self.max_nfev}), last values kept')
+                           f'(max_nfev={self.max_nfev}): values of the last iteration returned with success=False')
 
         time = Rrs.time.values
         ds = xr.Dataset({'Rrs': (('time', 'wl'), out), 'Rrs_nadir': (('time', 'wl'), out_nadir)},

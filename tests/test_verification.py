@@ -1,5 +1,5 @@
 """Verification kit of the RadCalNet-OC products (docs/source/tutorials/data/verification): consistency of the
-reference products, the checker, and the end-to-end run (with the full TOA LUT and invRrs 1.4.0 only)."""
+reference products, the checker, and the end-to-end run (with the full TOA LUT and invRrs 1.6.2 only)."""
 
 import importlib.util
 import shutil
@@ -42,6 +42,7 @@ def test_reference_masking():
     for f in sorted((REFERENCE / 'daily').rglob('*.nc')):
         with xr.open_dataset(f) as day:
             assert np.isin(day.time.values, times).all()
+            assert set(day.coords) == {'time', 'wl', 'model', 'sza', 'vza', 'aot_ref'}
             ok = (day.glint_flags.astype(int) & 10).values == 0
             np.testing.assert_array_equal(ok, products.glint_ok(day).values)
             filtered = Path(str(f).replace('/daily/', '/daily_glint_filtered/'))
@@ -50,7 +51,7 @@ def test_reference_masking():
                 with xr.open_dataset(filtered) as sub:
                     np.testing.assert_array_equal(sub.time.values, day.time.values[ok])
             kept.append((ok.sum(), ok.size))
-    assert kept == [(11, 11), (1, 7), (0, 10)]
+    assert kept == [(10, 10), (1, 7), (0, 10)]
 
 
 def test_checker(check, tmp_path):
@@ -82,12 +83,15 @@ def test_checker(check, tmp_path):
 
 @requires_full_lut
 def test_kit_end_to_end(check, tmp_path, monkeypatch):
-    """The chain run on the kit input gives the reference products (versions of the reference: invRrs 1.4.0)."""
-    if not invrrs_version().startswith('1.4.0'):
-        pytest.skip(f'the reference is made with invRrs 1.4.0 (installed: {invrrs_version()})')
+    """The chain run on the kit input gives the reference products (versions of the reference: invRrs 1.6.2)."""
+    if not invrrs_version().startswith('1.6.2'):
+        pytest.skip(f'the reference is made with invRrs 1.6.2 (installed: {invrrs_version()})')
     monkeypatch.setenv('RADCALNET_OC_DATA_ROOT', str(Path(FULL_LUT).parent))
     config.load_config.cache_clear()
     run_chain = _load('run_chain')
     run_chain.run(run_chain.INPUT, tmp_path / 'products')
     passed, report = check(tmp_path / 'products', verbose=False)
+    for f in (tmp_path / 'products').rglob('*.nc'):
+        with xr.open_dataset(f) as new, xr.open_dataset(REFERENCE / f.relative_to(tmp_path / 'products')) as ref:
+            assert set(new.coords) == set(ref.coords) and set(new.data_vars) == set(ref.data_vars)
     assert passed, report[report.status == 'FAIL']

@@ -27,7 +27,7 @@ from . import Misc, LUT, SolarIrradiance, __version__
 from .kernel import GAS_COUPLING, GAS_COUPLINGS, GAS_COUPLING_FILE, GAS_COUPLING_PPLD_FILE
 from .kernel import ConfiguredGaseousTransmittance as GaseousTransmittance
 from .config import load_config, LUT_FILE_BACKUP
-from .lut import WIND, interp_wl_loglog
+from .lut import WIND, interp_wl, interp_wl_loglog
 from .water import extend_rrs
 from . import coxmunk
 
@@ -37,6 +37,9 @@ WHITECAP_UNC = 1.
 #: pressure of the Rayleigh optical thickness of the OSOAA runs of the look-up tables (hPa): AP.MOT of the runs is the
 #: Bodhaine et al. (1999) optical thickness at 1015.2 hPa (e.g. 0.360251 at 400 nm against 0.359559 at 1013.25 hPa)
 LUT_PRESSURE = 1015.2
+
+#: Zenodo record of the package and name of its TOA look-up table (config.yml)
+ZENODO_LUT = (23394202, 'toa_lut_opac_wind_v3.nc')
 
 logger = logging.getLogger(__name__)
 
@@ -205,6 +208,7 @@ class Process():
         self.mu0 = np.cos(np.radians(self.sza))
         self.muv = np.cos(np.radians(self.vza))
 
+        self.Rrs_name = Rrs_name
         self.Rrs = input_db[Rrs_name]
         # self.Rrs = self.Rrs.rename({"hyper_wl":"wl"})
         self.aot550 = input_db['aot550']
@@ -293,6 +297,17 @@ class Process():
 
         return Tg_dir * Tdir
 
+    def _at_aot550(self, da):
+        '''
+        Quantity of the prepared look-up tables (dimension ``aot_ref``) at the aerosol optical thickness of each
+        measurement, NaN for a missing AOT or solar zenith angle. (Masked explicitly: the interpolation of scipy 1.17
+        along time and AOT returns the value of a node of the table for a missing AOT, instead of NaN.)
+        '''
+        valid = (self.aot550.notnull() & self.sza.notnull()).reset_coords(drop=True)
+        if bool(valid.all()):
+            return da.interp(aot_ref=self.aot550)
+        return da.interp(aot_ref=self.aot550.fillna(0.)).where(valid).assign_coords(aot_ref=self.aot550)
+
     def get_irradiance_transmittance(self):
         r'''
         Interpolate the total (direct + diffuse) irradiance transmittance :math:`T^{\downarrow}` at the
@@ -300,10 +315,7 @@ class Process():
 
         Requires the LUT to be prepared (:py:meth:`lut_preparation`). Sets the attribute ``Tra_d``.
         '''
-        self.Tra_d = self.lut.trans_Ed.interp(  # sza=self.sza,
-            aot_ref=self.aot550
-        ).interpolate_na('time'
-                         ).interp(wl=self.full_wl, method='quadratic')
+        self.Tra_d = interp_wl(self._at_aot550(self.lut.trans_Ed), self.full_wl)
 
     def get_radiance_transmittance(self):
         r'''
@@ -313,14 +325,15 @@ class Process():
         Requires the LUT to be prepared (:py:meth:`lut_preparation`). Sets the attribute ``tra_u``.
         '''
 
-        tra_u = self.lut.trans_Lu.interp(aot_ref=self.aot550)  # .interp(vza=self.vza)
-        self.tra_u = tra_u.interp(wl=self.full_wl, method='quadratic')
+        tra_u = self._at_aot550(self.lut.trans_Lu)
+        self.tra_u = interp_wl(tra_u, self.full_wl)
 
     def get_downwelling_irradiance(self,
                                    aerosol_combination=AEROSOL_COMBINATION):
         r'''
         Compute the downwelling plane irradiance at the bottom of the atmosphere,
-        :math:`E_d = T^{\downarrow}\, T_g^{\downarrow}\, \mu_0\, d^2\, F_0` (mW m-2 nm-1).
+        :math:`E_d = T^{\downarrow}\, T_g^{\downarrow}\, \mu_0\, d^2\, F_0` (mW m-2 nm-1), one spectrum per
+        measurement: the ``Ed`` of :py:meth:`execute`, without the rest of the simulation.
 
         Requires the LUT to be prepared (:py:meth:`lut_preparation`). Sets the attribute ``Ed``.
 
@@ -334,22 +347,48 @@ class Process():
         #                         vza=[0],
         #                        aerosol_combination=aerosol_combination)
         self.get_irradiance_transmittance()
+        if self.rayleigh_pressure:
+            self.Tra_d = self.Tra_d * self._irradiance_pressure_factor()
 
         self.Ed = self.Tra_d * self.Tg_Ed * self.mu0 * self.F0 * self.D2
 
     def lut_preparation(self, aerosol_combination=AEROSOL_COMBINATION):
         '''
-        Prepare the look-up tables for the solar zenith angles of the input (rounded to 0.1 deg) and the
-        viewing zenith angles, with the given proportions of the aerosol models.
+        Prepare the look-up tables for the solar zenith angle and the wind speed of each measurement and for the
+        viewing angles, with the given proportions of the aerosol models. The reference aerosol optical thicknesses
+        go up to 0.8, or to the maximum of the tables (1.5) when a measurement exceeds 0.8.
 
         :param aerosol_combination: proportion of each aerosol model of ``config.yml``
             (``settings: aerosol_models``), list, array or :py:class:`xarray.DataArray`
         '''
-        self.sza_lut = np.sort(np.unique(np.round(self.sza, 1)))
-        self.lut.lut_preparation(wind=float(self.wind.mean()),
-                                 sza=self.sza_lut,
+        aot_refs = np.linspace(0.0, 0.8, 25)
+        if bool((self.aot550 > 0.8).any()):   # same nodes below 0.8: the other measurements are unchanged
+            aot_refs = np.append(aot_refs, np.arange(0.85, float(self.lut.aero_lut.aot_ref.max()) + 1e-6, 0.05))
+        self.lut.lut_preparation(wind=self.wind,
+                                 sza=self.sza,
                                  vza=self.vza.values,
+                                 azi=self.azi,
+                                 aot_refs=aot_refs,
                                  aerosol_combination=aerosol_combination)
+
+    def check_inputs(self):
+        '''
+        Log at ``WARNING`` level the inputs for which the simulation is missing (NaN): measurements without AOT or
+        :math:`R_{rs}`, and AOT, solar or viewing angles out of the range of the look-up tables.
+        '''
+        lut = self.lut.aero_lut
+        lacking = self.Rrs.isnull().all('wl')
+        for what, n in {'without AOT(550)': self.aot550.isnull(), 'without any Rrs value': lacking,
+                        f'with AOT(550) above {float(lut.aot_ref.max()):g} (range of the look-up tables)':
+                            self.aot550 > float(lut.aot_ref.max()),
+                        f'with a solar zenith angle above {float(lut.sza.max()):g} deg': self.sza > float(lut.sza.max()),
+                        }.items():
+            if int(n.sum()):
+                logger.warning(f'{int(n.sum())} of {n.size} measurement(s) {what}: Rtoa is NaN')
+        out = np.atleast_1d(self.vza.values) > float(lut.vza.max())
+        if out.any():
+            logger.warning(f'viewing zenith angle(s) {np.atleast_1d(self.vza.values)[out]} above '
+                           f'{float(lut.vza.max()):g} deg (range of the look-up tables): Rtoa is NaN')
 
     def execute(self,
                 aerosol_combination=AEROSOL_COMBINATION,
@@ -388,11 +427,8 @@ class Process():
                     'on' if self.rayleigh_pressure else 'off')
 
         # atmospheric + sky-reflection radiance
-        self.lut.lut_preparation(wind=self.wind,
-                                 sza=self.sza,
-                                 vza=self.vza.values,
-                                 azi=self.azi,
-                                 aerosol_combination=aerosol_combination)
+        self.check_inputs()
+        self.lut_preparation(aerosol_combination=aerosol_combination)
 
         self.get_gas_transmittance()
         self.get_irradiance_transmittance()
@@ -401,7 +437,7 @@ class Process():
         # squeeze the single geometries but keep the time dimension, also for a single measurement
         Rdiff = self.lut.Rdiff_lut
         Rdiff = Rdiff.squeeze([d for d in Rdiff.dims if d != 'time' and Rdiff.sizes[d] == 1])
-        Ratm = interp_wl_loglog(Rdiff.interp(aot_ref=self.aot550), self.full_wl)
+        Ratm = interp_wl_loglog(self._at_aot550(Rdiff), self.full_wl)
         if self.rayleigh_pressure:
             dRray, fd, fu = self.rayleigh_pressure_correction()
             Ratm = Ratm + dRray
@@ -425,7 +461,6 @@ class Process():
         # = tra_u Tg_u Lw_boa, with the gaseous transmittance of the whole Sun-surface-sensor path (or with
         # the effective air mass of the water-leaving term)
         Lw_toa = self.tra_u * self.Tg_w * self.Tra_d * E0 * Rrs
-        Lw_toa = Lw_toa.fillna(0)
 
         Rtoa = np.pi * Lw_toa / E0 + Ratm
         self.Rtoa = Rtoa
@@ -502,7 +537,7 @@ class Process():
         full_wl = self.full_wl
         tau_r = self.lut.rot.interp(wl=full_wl, kwargs={'fill_value': 'extrapolate'}) * \
             self.input_db['pressure'] / 1013.25
-        tau_a = self.lut.aot_lut.interp(aot_ref=self.aot550).interp(wl=full_wl, method='quadratic')
+        tau_a = interp_wl(self._at_aot550(self.lut.aot_lut), full_wl)
         return tau_r, tau_a
 
     def boa_irradiance(self):
@@ -636,7 +671,7 @@ class Process():
         muv = xr.DataArray(np.cos(np.radians(vza)), coords={'vza': vza}, dims='vza')
         tau_r, tau_a = self.optical_thickness()
         Tdir = np.exp(-(tau_r + tau_a) * (1 / self.mu0 + 1 / muv))
-        Tg = (self.Tg_d * self.Tg_u).sel(wl=full_wl)
+        Tg = self.Tg_du.sel(wl=full_wl)
         # single viewing angles squeezed out of Rtoa (e.g. one azimuth): squeezed from the glint too
         single = [d for d in ('vza', 'azi') if d not in self.Rtoa.dims and Rg.sizes[d] == 1]
         Rg, Rg_unc, angle = (x.squeeze(single, drop=True) for x in (Rg, Rg_unc, angle))
@@ -782,11 +817,17 @@ class Process():
         D_full = D.interp(wl=full_wl)
         dRray = (Rray_full * (x ** D_full - 1)).reset_coords(drop=True)
         dtau = self.lut.rot.interp(wl=full_wl, kwargs={'fill_value': 'extrapolate'}) * (x - 1)
-        fd = np.exp(-dtau / (2 * self.mu0)).reset_coords(drop=True)
+        fd = self._irradiance_pressure_factor()
         fu = np.exp(-dtau / (2 * self.muv)).reset_coords(drop=True)
         fu = fu.squeeze([d for d in fu.dims if d not in self.tra_u.dims and fu.sizes[d] == 1])
         self.dRray = dRray
         return dRray, fd, fu
+
+    def _irradiance_pressure_factor(self):
+        '''Factor of ``Tra_d`` for the surface pressure (see :py:meth:`rayleigh_pressure_correction`).'''
+        dtau = self.lut.rot.interp(wl=self.full_wl, kwargs={'fill_value': 'extrapolate'}) * \
+            (self.input_db['pressure'] / LUT_PRESSURE - 1)
+        return np.exp(-dtau / (2 * self.mu0)).reset_coords(drop=True)
 
     def provenance(self):
         '''
@@ -802,7 +843,9 @@ class Process():
             lut_doi = 'none (light LUT of the package)'
         else:
             record = (config.get('zenodo') or {}).get('record')
-            lut_doi = f'10.5281/zenodo.{record}' if record else 'unknown'
+            # another file than the one of the record of the package has no known DOI
+            other = record == ZENODO_LUT[0] and lut_file.name != ZENODO_LUT[1]
+            lut_doi = f'10.5281/zenodo.{record}' if record and not other else 'unknown'
         return {'radcalnet_oc_version': package_version(),
                 'gasabs_version': gasabs.__version__,
                 'o2_model': self.gas_trans.o2_model,

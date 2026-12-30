@@ -72,19 +72,19 @@ The three days of the kit cover the three cases:
 
 | day | measurements | kept in `daily_glint_filtered` | why |
 | --- | --- | --- | --- |
-| 2025-03-10 | 11 | 11 | Sun low (zenith angle 49-61°): low sunglint only (flag 1) |
+| 2025-03-10 | 10 (11 in the input) | 10 | Sun low (zenith angle 49-61°): low sunglint only (flag 1) |
 | 2025-04-02 | 7 | 1 | Sun higher, wind 5-6 m/s: moderate sunglint (flags 3) except the last measurement (flag 1) |
 | 2025-07-02 | 10 | 0 (no file) | Sun high (zenith angle 23-31°): moderate or high sunglint, near-specular geometry for 8 of them (flags 3, 11 or 15) |
 
 ## How to run
 
 1. Get the repository (this folder is `docs/source/tutorials/data/verification`) and install radcalnet_oc with
-   invRrs **1.4.0**, the version of the official products (see the installation page of the documentation):
+   invRrs **1.6.2**, the version of the reference (see the installation page of the documentation):
 
    ```
    git clone https://github.com/Tristanovsk/radcalnet_oc.git
    cd radcalnet_oc
-   pip install "git+https://github.com/Tristanovsk/invRrs.git@v1.4.0"
+   pip install "git+https://github.com/Tristanovsk/invRrs.git@v1.6.2"
    pip install ".[invrrs]"
    cd docs/source/tutorials/data/verification
    ```
@@ -100,7 +100,7 @@ The three days of the kit cover the three cases:
    ```
 
    It prints, per month, the number of days, of measurements and of measurements kept after the sunglint filter:
-   11/11, 7/1 and 10/0.
+   10/10, 7/1 and 10/0 (the fit of one of the 11 measurements of 10 March does not converge: it is dropped).
 
 3. Compare:
 
@@ -124,7 +124,8 @@ The three days of the kit cover the three cases:
 | `Rrs` | 1e-6 sr-1 | 0.1 % |
 | `Ed`, `E0` | 0 | 0.01 % |
 | `aerosol_combination` | 0.001 | 0 |
-| `chl_invrrs`, `spm_norm_invrrs`, `rmsd_invrrs`, `bbp_nir` | (small) | 1 % |
+| `spm_norm_invrrs` (not well constrained in clear water) | 2e-3 | 1 % |
+| `chl_invrrs`, `rmsd_invrrs`, `bbp_nir` | (small) | 1 % |
 | others (inputs, geometry) | 1e-6 | 0.01 % |
 
 With the same versions, a rerun gives identical files (all differences 0). Small differences within the
@@ -133,9 +134,10 @@ tolerances can come from other versions of numpy or scipy.
 ## If the check fails
 
 - **`Rrs`, `chl_invrrs`... fail, and then `Rtoa`, `Rtoa_glint`**: another invRrs version is installed (with invRrs
-  1.6, `Rrs` differs by up to 6e-5 sr-1, `Rtoa` by up to 1.6e-4, and one measurement of 10 March is dropped
-  because its fit does not converge). Install invRrs 1.4.0; the version used is in the attribute
-  `invrrs_version` of the files.
+  1.4, `Rrs` differs by up to 7e-5 sr-1, and the 11 measurements of 10 March are kept). Install invRrs 1.6.2; the
+  version used is in the attribute `invrrs_version` of the files.
+- **`Ratm` and `Rtoa` fail at 700 and 710 nm only, `Rglint` near 690 and 760 nm**: a radcalnet_oc before 1.5.0 or a
+  gasabs before 0.5.0 (attributes `radcalnet_oc_version`, `gasabs_version`).
 - **`Ratm`, `Rtoa` fail but not `Rrs`**: another look-up table (attribute `toa_lut`) or other options of the
   simulation (attributes `o2_model`, `gas_coupling`, `solar_database`...): compare the global attributes of your
   files with those of the reference.
@@ -143,7 +145,9 @@ tolerances can come from other versions of numpy or scipy.
 
 ## Reference versions
 
-The reference files were made on 3 December 2026 with radcalnet_oc 1.2.0 (commit 0fd3da3), invRrs 1.4.0, the TOA
-look-up table `toa_lut_opac_wind_v3.nc` (DOI 10.5281/zenodo.23394202), Python 3.12.4, numpy 2.3.5, scipy 1.16.2,
-xarray 2026.9.0; all the settings are in the global attributes of the files. They are rebuilt with
-`scripts/verification/make_kit.py` of the repository (needs the AERONET-OC database).
+The reference files were made on 30 December 2026 with radcalnet_oc 1.5.0, invRrs 1.6.2, gasabs 0.5.0, coxmunk 1.13.0,
+the TOA look-up table `toa_lut_opac_wind_v3.nc` (DOI 10.5281/zenodo.23394202), Python 3.12.4, numpy 2.5.5, scipy
+1.18.1, xarray 2026.12.0; all the settings are in the global attributes of the files. The check also passes with numpy
+2.3.5, scipy 1.16.2 and xarray 2026.9.0. The files are rebuilt with `scripts/verification/make_kit.py` of the repository
+(needs the AERONET-OC database). The former reference (radcalnet_oc 1.2.0, invRrs 1.4.0) is in the releases 1.3.0 to
+1.4.0.

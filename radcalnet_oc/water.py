@@ -133,7 +133,8 @@ def extend_rrs(Rrs,
     nan = xr.full_like(wl_max, np.nan, dtype=float)
 
     if method == 'zero':
-        return out.fillna(0), nan.rename('bbp_nir')
+        # (spectra without any valid value: missing, not null)
+        return out.fillna(0).where(wl_max.notnull()), nan.rename('bbp_nir')
 
     # below the range: first value of the spectrum
     first = filled.sel(wl=wl_min.fillna(float(Rrs.wl[0])), method='nearest').reset_coords(drop=True)
