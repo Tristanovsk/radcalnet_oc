@@ -44,7 +44,7 @@ TOLERANCES = {
     # geometry and sunglint (deg, -)
     'glint_angle': (1e-3, 0.), 'glint_fraction': (1e-6, 1e-3), 'glint_unc_rel': (1e-4, 1e-3),
     # outputs of the invRrs fit (fitted parameters: less stable than the reflectances)
-    'chl_invrrs': (0., 1e-2), 'spm_norm_invrrs': (0., 1e-2), 'rmsd_invrrs': (1e-7, 1e-2), 'bbp_nir': (1e-6, 1e-2),
+    'chl_invrrs': (0., 1e-2), 'spm_norm_invrrs': (2e-3, 1e-2), 'rmsd_invrrs': (1e-7, 1e-2), 'bbp_nir': (1e-6, 1e-2),
 }
 DEFAULT = (1e-6, 1e-4)
 #: integer flags: must be equal

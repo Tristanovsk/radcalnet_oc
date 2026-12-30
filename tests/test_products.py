@@ -261,8 +261,10 @@ def test_simulate_single_measurement(fake_db, monkeypatch):
     config.load_config.cache_clear()
     records, rec = aeronet_oc.aeronet_inputs('AAOT').isel(time=slice(0, 6)), Reconstruction()
     several = products.simulate_month(records, rec)
-    one = products.simulate_month(records.sel(time=several.time[1:2]), rec)
+    one = products.simulate_month(records.sel(time=several.time.values[1:2]), rec)
     assert set(one.variables) == set(several.variables)
+    for db in (one, several):   # layout of the daily files: coordinates, not variables
+        assert set(db.coords) == {'time', 'wl', 'model', 'sza', 'vza', 'aot_ref'}
     for v in several.variables:
         assert one[v].dims == several[v].dims, v
         if several[v].dtype.kind == 'f' and 'time' in several[v].dims:

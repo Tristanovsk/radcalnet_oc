@@ -713,6 +713,13 @@ the adjacency effect (33), computed with the same atmospheres.
 
 ## Done
 
+Version 1.5.0 (30 December 2026; the products change at 698-712 nm):
+
+- `gasabs` 0.5: coupling window at 698-712 nm in the default photon path-length table (OLCI Oa11, Sentinel-2 B5).
+- Findings of the package review: a missing AOT, or an AOT above 0.8, no longer removes the water signal of the other
+  measurements; checks of the monthly cache and of the aerosol mixture; glint in the O2 bands; Earth-Sun day angle.
+- Verification kit regenerated with radcalnet_oc 1.5.0 and invRrs 1.6.2.
+
 Version 1.4.0 (20 December 2026; product values unchanged):
 
 - Whitecaps (`Process.compute_whitecaps`, `u_whitecaps`, task 34), foam model of coxmunk 1.11.0.

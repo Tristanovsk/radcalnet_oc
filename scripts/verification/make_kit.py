@@ -7,7 +7,7 @@ The three days cover the cases of the sunglint filter at nadir: 10 March 2025 (s
 2 April 2025 (part of the measurements removed) and 2 July 2025 (sun high, every measurement removed: no file in
 ``daily_glint_filtered``).
 
-Run it with the versions of the official products (radcalnet_oc with the full TOA look-up table, invRrs 1.4.0)
+Run it with the versions of the official products (radcalnet_oc with the full TOA look-up table, invRrs 1.6.2)
 and update the versions in the README of the kit::
 
     python scripts/verification/make_kit.py

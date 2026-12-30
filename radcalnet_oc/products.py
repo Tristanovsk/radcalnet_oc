@@ -131,8 +131,7 @@ def simulate_month(records, reconstruction, glint_stats='cm_iso_mix', vza=None, 
         db = db.drop_vars('aerosol_combination').reset_coords(keep).expand_dims('time').set_coords(keep)
         db['aerosol_combination'] = mixture.drop_vars([v for v in mixture.coords if v not in ('time', 'model')]) \
             if 'time' in mixture.dims else mixture.reset_coords(drop=True).expand_dims('time')
-    db = db.squeeze([d for d in db.dims if d != 'time' and db.sizes[d] == 1]).reset_coords(drop=False)
-    db = db.drop_vars([v for v in ('vza', 'azi') if v in db and not db[v].dims]).set_coords('sza')
+    db = db.squeeze([d for d in db.dims if d != 'time' and db.sizes[d] == 1], drop=True)
     for v in ['chl', 'rmsd', 'spm_norm']:
         if v in hyp:
             db[v + '_invrrs'] = hyp[v]
@@ -207,8 +206,8 @@ def glint_filtered(day, filter_flags=FILTER_FLAGS, uncertain=False):
 def expected_settings(glint_stats, reconstruction):
     '''
     Settings of the simulations made now, compared with the attributes of the cached months and of the existing daily
-    files (:py:func:`~radcalnet_oc.products.check_settings`): versions of the packages, look-up table, options of the configuration, glint
-    statistics and settings of the reconstruction.
+    files (:py:func:`~radcalnet_oc.products.check_settings`): versions of the packages, look-up table, options of
+    the configuration, glint statistics and settings of the reconstruction.
     '''
     lut = ensure_toa_lut() or toa_lut_path()
     lut = lut if os.path.exists(lut) else LUT_FILE_BACKUP
@@ -232,8 +231,9 @@ def expected_settings(glint_stats, reconstruction):
 
 def check_settings(ds, expected, path):
     '''
-    Check that an existing file was made with the settings ``expected`` (:py:func:`~radcalnet_oc.products.expected_settings`). The settings
-    absent from the file are not checked; a different git commit of the same version is only logged.
+    Check that an existing file was made with the settings ``expected``
+    (:py:func:`~radcalnet_oc.products.expected_settings`). The settings absent from the file are not checked; a
+    different git commit of the same version is only logged.
 
     :raises ValueError: different settings: files of several settings must not be mixed in a release folder
     '''

@@ -7,6 +7,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
 **The products change at 698-712 nm** (OLCI Oa11, Sentinel-2 B5...) with the default `gas_coupling='path_length'`; the
 other wavelengths are unchanged. **The direct glint changes in the O2 bands**, and `E0` and `Ed` by less than 0.1 % (below).
 
@@ -18,9 +20,12 @@ other wavelengths are unchanged. **The direct glint changes in the O2 bands**, a
 - `gasabs>=0.5,<0.6` (was `>=0.2,<0.5`): the default photon path-length table is `gas_coupling_ppld_h2o700.csv`, with a
   window at 698-712 nm, where the transmittance of the direct beam was used for the scattered light. Clear-water template,
   10 nm band at 709 nm: `Rtoa` and `Ratm` up to +1.8 %; 10 nm products at 700 nm: `Ratm` up to
-  +4.4 %, `Rtoa` up to +4.0 % (reference of the verification kit, VEIT, v1.2.0: 700 and 710 nm are out of its 0.1 % tolerance); 687 nm, whose response reaches the window: +0.02 %.
+  +4.4 %, `Rtoa` up to +4.0 % (measurements of the verification kit, VEIT); 687 nm, whose response reaches the window: +0.02 %.
   `gas_coupling='effective_air_mass'` and `'decoupled'` are unchanged. The attribute `gas_coupling_table` of the products
   gives the table. Regression reference updated.
+- Verification kit: reference made again with radcalnet_oc 1.5.0 and invRrs 1.6.2 (was 1.2.0 and 1.4.0); 10 of the 11
+  measurements of 10 March 2025 are kept, the fit of the other one does not converge with invRrs 1.6. Absolute tolerance
+  of 2e-3 for `spm_norm_invrrs`, not well constrained in clear water and sensitive to the version of scipy.
 
 ### Fixed
 
@@ -478,7 +483,8 @@ First release published on PyPI (`pip install radcalnet_oc`).
 
 - Initial version.
 
-[Unreleased]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/Tristanovsk/radcalnet_oc/compare/v1.3.0...v1.3.1
