@@ -254,7 +254,7 @@ class Misc:
         :param dayofyear: day of year (1--366)
         :return: correction factor, to multiply the solar irradiance at mean Earth-Sun distance by
         '''
-        theta = 2. * np.pi * dayofyear / 365
+        theta = 2. * np.pi * (dayofyear - 1) / 365
         d2 = (1.00011 + 0.034221 * np.cos(theta) + 0.00128 * np.sin(theta) +
               0.000719 * np.cos(2 * theta) + 0.000077 * np.sin(2 * theta))
         return d2

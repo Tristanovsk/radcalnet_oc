@@ -387,19 +387,23 @@ def test_sunglint_output(glint_run):
 
 
 def test_sunglint_toa_formula(glint_run):
-    """Rglint = Tg_d Tg_u exp(-(tau_r + tau_a) (1/mu0 + 1/muv)) Rg_surface, as in the matchup script."""
+    """Rglint = Tg_du exp(-(tau_r + tau_a) (1/mu0 + 1/muv)) Rg_surface, with the gaseous transmittance of the whole
+    Sun-surface-sensor path (not the product of the one-way ones, different in the line-by-line O2 bands)."""
     p = glint_run
     db = p.radcalnet_db
     t, v, a = 0, 1, 0
     sza, vza = float(p.sza[t]), float(p.vza[v])
     Rg = radcalnet_oc.Sunglint(sza, vza, 180. - float(p.azi[a])).sunglint(float(p.wind[t]), stats='cm_iso_mix')[0]
-    wl = 1610.
-    tau_r = float(p.lut.rot.interp(wl=wl)) * float(p.input_db.pressure[t]) / 1013.25
-    tau_a = float(p.lut.aot_lut.interp(aot_ref=float(p.aot550[t])).interp(wl=wl, method='quadratic'))
-    Tg = float((p.Tg_d * p.Tg_u).isel(time=t).sel(vza=vza).sel(wl=wl, method='nearest'))
-    expected = Tg * np.exp(-(tau_r + tau_a) * (1 / np.cos(np.radians(sza)) + 1 / np.cos(np.radians(vza)))) * Rg
-    got = float(db.Rglint.isel(time=t, vza=v, azi=a).sel(wl=wl, method='nearest'))
-    assert got == pytest.approx(expected, rel=1e-3)
+    tau_r, tau_a = p.optical_thickness()
+    tau = (tau_r + tau_a).isel(time=t)
+    Tdir = np.exp(-tau * (1 / np.cos(np.radians(sza)) + 1 / np.cos(np.radians(vza))))
+    two_way = p.Tg_du.isel(time=t).sel(vza=vza)
+    got = db.Rglint.isel(time=t, vza=v, azi=a)
+    np.testing.assert_allclose(got, two_way * Tdir * Rg, rtol=1e-3, atol=1e-12)
+    # the product of the one-way transmittances is different in the O2-A band, and equal at 1610 nm
+    ratio = (p.Tg_d * p.Tg_u).isel(time=t).sel(vza=vza) / two_way
+    assert float(np.abs(ratio.sel(wl=slice(759, 770)) - 1).max()) > 0.05
+    assert float(ratio.sel(wl=1610., method='nearest')) == pytest.approx(1, abs=1e-6)
 
 
 def test_sunglint_flags(glint_run):

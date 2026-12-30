@@ -660,7 +660,7 @@ class Process():
         muv = xr.DataArray(np.cos(np.radians(vza)), coords={'vza': vza}, dims='vza')
         tau_r, tau_a = self.optical_thickness()
         Tdir = np.exp(-(tau_r + tau_a) * (1 / self.mu0 + 1 / muv))
-        Tg = (self.Tg_d * self.Tg_u).sel(wl=full_wl)
+        Tg = self.Tg_du.sel(wl=full_wl)
         # single viewing angles squeezed out of Rtoa (e.g. one azimuth): squeezed from the glint too
         single = [d for d in ('vza', 'azi') if d not in self.Rtoa.dims and Rg.sizes[d] == 1]
         Rg, Rg_unc, angle = (x.squeeze(single, drop=True) for x in (Rg, Rg_unc, angle))

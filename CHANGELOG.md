@@ -8,7 +8,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [Unreleased]
 
 **The products change at 698-712 nm** (OLCI Oa11, Sentinel-2 B5...) with the default `gas_coupling='path_length'`; the
-other wavelengths are unchanged.
+other wavelengths are unchanged. **The direct glint changes in the O2 bands**, and `E0` and `Ed` by less than 0.1 % (below).
 
 ### Added
 - `Spectral.convolve` and `convolve2`: argument `E0`, to weight a reflectance by the solar irradiance, as the band
@@ -24,6 +24,12 @@ other wavelengths are unchanged.
 
 ### Fixed
 
+- `compute_sunglint`: the glint is attenuated by the gaseous transmittance of the whole Sun-surface-sensor path (`Tg_du`),
+  as documented, and no more by the product of the one-way transmittances, too low in the O2 bands computed line by line.
+  10 nm products: `Rglint` up to +2.7 % at 690 nm and +2.5 % at 760 nm, `Rtoa_glint` up to +0.8 %; at 2.5 nm of
+  resolution, up to +8.7 % and +2.2 % at 761 nm. `Rtoa` and the bands without O2 absorption are unchanged.
+- `Misc.earth_sun_correction`: the day angle of Spencer (1971) is null on 1 January (`2 pi (J - 1) / 365`, was one day
+  off): `D2`, `E0` and `Ed` up to 0.06 %; the reflectances are unchanged.
 - **A missing AOT, or an AOT above 0.8, in one measurement removed the water-leaving signal of all the measurements
   simulated with it**: `Rtoa` was equal to `Ratm`, without a message (one AOT missing out of 3, clear-water template:
   -20 % at 443 nm for the others). The spectra are now interpolated independently (`lut.interp_wl`): the measurement

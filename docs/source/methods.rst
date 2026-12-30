@@ -238,7 +238,9 @@ Kurucz), and
 
    d^{2}(J) = {} & 1.00011 + 0.034221\cos\Theta + 0.00128\sin\Theta \\
    & + 0.000719\cos 2\Theta + 0.000077\sin 2\Theta,
-   \qquad \Theta = \frac{2\pi J}{365}.
+   \qquad \Theta = \frac{2\pi (J-1)}{365}
+
+(Spencer, 1971; :math:`J = 1` on 1 January).
 
 Downwelling irradiance at the surface
 -------------------------------------

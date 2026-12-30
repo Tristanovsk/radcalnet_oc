@@ -42,6 +42,8 @@ def test_earth_sun_correction():
     assert d2.max() == pytest.approx(1.035, abs=2e-3)       # perihelion, early January
     assert 170 < doy[np.argmin(d2)] < 200
     assert doy[np.argmax(d2)] < 15 or doy[np.argmax(d2)] > 355
+    # Spencer (1971): day angle null on 1 January
+    assert d2[0] == pytest.approx(1.00011 + 0.034221 + 0.000719, abs=1e-12)
 
 
 # ------------------------------------
