@@ -208,8 +208,11 @@ Output, one file per day::
 - ``daily_glint_filtered``: the same without the times flagged ``glint_moderate`` or ``glint_near_specular``
   (``--filter-flags``), and also without ``glint_uncertain`` in 400-900 nm with ``--filter-uncertain``.
 
-The simulation is run month by month and cached: an interrupted run restarts from the last month not written,
-and new filter settings are applied without simulating again (``--overwrite`` recomputes everything). A month of
+The simulation is run month by month and cached: an interrupted run restarts from the last month not written, a longer
+period only simulates the new measurements, and new filter settings are applied without simulating again
+(``--overwrite`` recomputes everything). The cache and the daily files are reused only if they were made with the same
+settings (versions of radcalnet_oc, gasabs and invRrs, look-up table, options, glint statistics); otherwise the run stops
+with an error: use another folder for each release. The exit status is 1 when a month failed. A month of
 200-400 measurements takes 1-2 min and up to 2 GB of memory (``--max-times``: largest number of measurements
 simulated at once, about 2 GB per 400); the level 2.0 record of AAOT (22 500 measurements, 94 months) about 1.5 h. The tutorial
 :doc:`tutorials/radcalnet_oc_products` shows the database, a batch run, the content of the files and the glint

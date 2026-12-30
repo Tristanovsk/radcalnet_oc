@@ -34,13 +34,13 @@ The simulation from AERONET-OC data (tutorials :doc:`tutorials/radcalnet_oc_aero
 
 - `aeronet_oc_db <https://pypi.org/project/aeronet-oc-db/>`__ (version 1.2 or later, on PyPI): local,
   up-to-date copy of the AERONET-OC database, installed with the extra ``aeronet``;
-- `invRrs <https://github.com/Tristanovsk/invRrs>`__ (version 1.3 or later, 1.4.0 recommended): hyperspectral
+- `invRrs <https://github.com/Tristanovsk/invRrs>`__ (version 1.5 or later, 1.6.2 recommended): hyperspectral
   reconstruction of the multispectral :math:`R_{rs}` (:py:class:`~radcalnet_oc.reconstruction.Reconstruction`);
   not on PyPI, installed from GitHub first.
 
 .. code-block:: bash
 
-   pip install "git+https://github.com/Tristanovsk/invRrs.git@v1.4.0"
+   pip install "git+https://github.com/Tristanovsk/invRrs.git@v1.6.2"
    pip install "radcalnet_oc[invrrs,aeronet]"     # also installs aeronet-oc-db from PyPI
 
 The version and settings of invRrs used are written in the attributes ``invrrs_*`` of the outputs

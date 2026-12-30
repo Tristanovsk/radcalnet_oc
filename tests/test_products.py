@@ -146,3 +146,125 @@ def test_script_help():
         pytest.skip('scripts not available')
     out = subprocess.run([sys.executable, str(script), '--help'], capture_output=True, text=True)
     assert out.returncode == 0 and '/data/radcalnet/products/v' in out.stdout
+
+
+# --- cache and daily files (simulation replaced by a stub: no LUT, invRrs nor database needed) ------------------------
+MONTH = pd.date_range('2025-07-01 10:00', '2025-07-31 10:00', freq='1D')
+
+
+@pytest.fixture
+def stub(monkeypatch):
+    """make_products with one measurement per day of July 2025; returns the sizes of the simulated chunks. The glint is
+    moderate on even days; the measurement of 5 July is not valid (dropped by the simulation)."""
+    calls = []
+
+    def inputs(site, level, start=None, end=None):
+        return xr.Dataset({'a': ('time', np.zeros(MONTH.size))}, coords={'time': MONTH}).sel(time=slice(start, end))
+
+    def simulate(records, reconstruction, glint_stats):
+        calls.append(records.sizes['time'])
+        records = records.isel(time=np.flatnonzero(records.time.dt.day != 5))
+        if records.sizes['time'] == 0:
+            return None
+        flags = np.where(records.time.dt.day % 2 == 0, 3, 0).astype(np.uint8)
+        return xr.Dataset({'glint_flags': ('time', flags), 'aot550': ('time', np.full(flags.size, 0.1))},
+                          coords={'time': records.time.values}, attrs=dict(stub_settings))
+
+    stub_settings = {'radcalnet_oc_version': '9.9', 'toa_lut': 'a.nc'}
+    monkeypatch.setattr(products, 'aeronet_inputs', inputs)
+    monkeypatch.setattr(products, 'simulate_month', simulate)
+    monkeypatch.setattr(products, 'to_10nm', lambda db: db)
+    monkeypatch.setattr(products, 'expected_settings', lambda *args: dict(stub_settings), raising=False)
+    calls_settings = types.SimpleNamespace(calls=calls, settings=stub_settings)
+    return calls_settings
+
+
+def files_of(odir, folder='daily'):
+    return sorted(int(f.stem.split('_')[3][-2:]) for f in Path(odir, folder).rglob('*.nc'))
+
+
+def make(odir, start='2025-07-01', end='2025-07-31', **kwargs):
+    return products.make_products('S', start=start, end=end, odir=str(odir), reconstruction=object(), **kwargs)
+
+
+def test_cache_completed_for_a_longer_period(stub, tmp_path):
+    """A cached partial month is completed with the missing measurements only."""
+    assert make(tmp_path, end='2025-07-10')['times'] == 9
+    summary = make(tmp_path)
+    assert summary['times'] == summary['days'] == 30 and not summary['failed']
+    assert stub.calls == [10, 21] and files_of(tmp_path) == [d for d in range(1, 32) if d != 5]
+    # everything cached, also the measurement that is not valid; a shorter period gives its days only
+    assert make(tmp_path) == summary and make(tmp_path, end='2025-07-10')['times'] == 9
+    assert stub.calls == [10, 21]
+    with xr.open_dataset(products.daily_file(str(tmp_path / 'daily'), 'S', 'lev20', pd.Timestamp('2025-07-01'))) as ds:
+        assert products.TRIED not in ds.attrs
+
+
+def test_cache_without_the_list_of_measurements(stub, tmp_path):
+    """Cache of a former release: complete between its first and last days."""
+    make(tmp_path, end='2025-07-10')
+    f = products.monthly_file(str(tmp_path / 'monthly'), 'S', 'lev20', 2025, 7)
+    db = xr.load_dataset(f)
+    del db.attrs[products.TRIED]
+    db.to_netcdf(f)
+    assert make(tmp_path)['times'] == 30 and stub.calls == [10, 21]
+
+
+@pytest.mark.parametrize('remove_cache', [False, True])
+def test_files_of_other_settings_not_mixed(stub, tmp_path, remove_cache):
+    make(tmp_path)
+    if remove_cache:   # the daily files are checked too
+        Path(products.monthly_file(str(tmp_path / 'monthly'), 'S', 'lev20', 2025, 7)).unlink()
+    stub.settings['toa_lut'] = 'b.nc'
+    with pytest.raises(ValueError, match='toa_lut: a.nc .now b.nc.'):
+        make(tmp_path)
+    assert make(tmp_path, overwrite=True)['times'] == 30
+    assert make(tmp_path)['times'] == 30
+
+
+def test_check_settings_versions():
+    ds = xr.Dataset(attrs={'radcalnet_oc_version': '1.4.0+gabc', 'rayleigh_pressure': np.int64(1)})
+    ds['Rglint'] = xr.DataArray(0., attrs={'glint_statistics': "{'stats': 'cm_iso_mix'}"})
+    ok = {'radcalnet_oc_version': '1.4.0', 'rayleigh_pressure': 1, 'glint_statistics': 'cm_iso_mix', 'unknown': 3}
+    products.check_settings(ds, ok, 'f')
+    for key, value in (('radcalnet_oc_version', '1.5.0'), ('rayleigh_pressure', 0), ('glint_statistics', 'cm_iso')):
+        with pytest.raises(ValueError, match=key):
+            products.check_settings(ds, {**ok, key: value}, 'f')
+
+
+def test_new_filter_applied_to_existing_files(stub, tmp_path):
+    odd = [d for d in range(1, 32, 2) if d != 5]
+    assert make(tmp_path)['kept'] == len(odd) and files_of(tmp_path, 'daily_glint_filtered') == odd
+    f = Path(products.daily_file(str(tmp_path / 'daily'), 'S', 'lev20', pd.Timestamp('2025-07-01')))
+    before = f.stat().st_mtime_ns
+    summary = make(tmp_path, filter_flags=['glint_high'])
+    assert summary['kept'] == 30 == len(files_of(tmp_path, 'daily_glint_filtered'))
+    # back to the default filter: the files of the days without any time left are removed
+    assert make(tmp_path)['kept'] == len(odd) and files_of(tmp_path, 'daily_glint_filtered') == odd
+    assert stub.calls == [31] and f.stat().st_mtime_ns == before   # neither simulated nor written again
+
+
+def test_single_measurement_chunk_and_exit_status(stub, tmp_path, monkeypatch):
+    assert make(tmp_path / 'a', max_times=30)['times'] == 30 and stub.calls == [30, 1]
+    monkeypatch.setattr(products, 'simulate_month', lambda *args: 1 / 0)
+    monkeypatch.setattr('radcalnet_oc.reconstruction.Reconstruction', object)
+    monkeypatch.setattr('radcalnet_oc.log.set_logging', lambda *args: None)
+    assert products.main(['--site', 'S', '--odir', str(tmp_path / 'b')]) == 1
+
+
+@requires_full_lut
+def test_simulate_single_measurement(fake_db, monkeypatch):
+    """One measurement gives the same result alone and with others."""
+    pytest.importorskip('invRrs')
+    from radcalnet_oc.reconstruction import Reconstruction
+    monkeypatch.setenv('RADCALNET_OC_DATA_ROOT', str(Path(FULL_LUT).parent))
+    config.load_config.cache_clear()
+    records, rec = aeronet_oc.aeronet_inputs('AAOT').isel(time=slice(0, 6)), Reconstruction()
+    several = products.simulate_month(records, rec)
+    one = products.simulate_month(records.sel(time=several.time[1:2]), rec)
+    assert set(one.variables) == set(several.variables)
+    for v in several.variables:
+        assert one[v].dims == several[v].dims, v
+        if several[v].dtype.kind == 'f' and 'time' in several[v].dims:
+            np.testing.assert_allclose(one[v], several[v].isel(time=slice(1, 2)), rtol=1e-5, atol=1e-8, err_msg=v)
+    assert products.to_10nm(one).sizes['time'] == 1

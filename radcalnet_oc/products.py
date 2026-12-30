@@ -26,6 +26,7 @@ Command line (same options)::
     radcalnet_oc-products --site AAOT --level lev20 --name VEIT --start 2025-07-01 --end 2025-07-31 --odir products
 '''
 import argparse
+import ast
 import logging
 import os
 import time as _time
@@ -35,11 +36,15 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+import gasabs
+
+from . import __version__
 from .aeronet_oc import aeronet_inputs
 from .coxmunk import GLINT_FLAGS
-from .kernel import Aerosol
-from .lut import Spectral
-from .process import Process
+from .config import LUT_FILE_BACKUP, ensure_toa_lut, toa_lut_path
+from .kernel import GAS_COUPLING, GAS_COUPLING_FILE, GAS_COUPLING_PPLD_FILE, O2_MODEL, Aerosol
+from .lut import WIND, Spectral
+from .process import RAYLEIGH_PRESSURE, RRS_EXTENSION, Process
 
 opj = os.path.join
 logger = logging.getLogger(__name__)
@@ -56,6 +61,8 @@ INPUT_VARS = ['tcwv', 'tco3', 'tcno2', 'pressure', 'wind', 'aot550', 'aot865', '
 FILTER_FLAGS = ('glint_moderate', 'glint_near_specular')
 #: spectral range (nm) where ``glint_uncertain`` is checked for the filtered copy (``filter_uncertain``)
 UNC_RANGE = (400, 900)
+#: attribute of the monthly cache: times given to the simulation, valid or not (ms since 1970-01-01)
+TRIED = 'input_times'
 #: first date of the products
 START = '2017-01-01'
 
@@ -88,12 +95,12 @@ def simulate_month(records, reconstruction, glint_stats='cm_iso_mix', vza=None, 
         :py:func:`~radcalnet_oc.uncertainty.uncertainty_budget`)
     :return: ``Process.radcalnet_db`` with the dimensions of size 1 squeezed (time, wl at nadir) and the invRrs
         outputs (``chl_invrrs``, ``rmsd_invrrs``, ``spm_norm_invrrs``) and provenance attributes (``invrrs_*``),
-        or None if fewer than 2 measurements are valid; with ``return_process``, ``(db, process)`` (``(None,
+        or None without any valid measurement; with ``return_process``, ``(db, process)`` (``(None,
         None)``)
     '''
     records = records.where(records.aot550.notnull() & records.naot.notnull().any('wl_aeronet'), drop=True)
     records = records.where(records.Rrs_Lwn.notnull().sum('wl') >= 4, drop=True)
-    if records.sizes['time'] < 2:
+    if records.sizes['time'] == 0:
         return (None, None) if return_process else None
     hyp = reconstruction.reconstruct(records.Rrs_Lwn, records.sza_aeronet, chl=records.chl)
     failed = ~hyp.success
@@ -102,7 +109,7 @@ def simulate_month(records, reconstruction, glint_stats='cm_iso_mix', vza=None, 
         logger.info(f'{nfit + nskip} of {hyp.sizes["time"]} measurement(s) dropped: invRrs fit not converged '
                     f'({nfit}), or not fitted (too few bands or sun too low: {nskip})')
     hyp = hyp.where(hyp.success, drop=True)
-    if hyp.sizes['time'] < 2:  # radcalnet_oc.Process squeezes a time dimension of size 1
+    if hyp.sizes['time'] == 0:
         return (None, None) if return_process else None
     records = records.sel(time=hyp.time)
     ds = records[INPUT_VARS + ['naot']].copy()
@@ -117,7 +124,15 @@ def simulate_month(records, reconstruction, glint_stats='cm_iso_mix', vza=None, 
     aerosol = Aerosol(ds.naot.dropna('wl_aeronet', how='all'), process.lut.naot_lut)
     aerosol.process()
     process.execute(aerosol_combination=aerosol.model_db.aerosol_combination, sunglint=glint_stats)
-    db = process.radcalnet_db.squeeze(drop=True)
+    db = process.radcalnet_db
+    if 'time' not in db.dims:   # a single measurement: dimension squeezed by Process
+        keep = [v for v in db.coords if v not in ('time', 'wl', 'model', 'vza', 'azi')]   # sza, aot_ref
+        mixture = db.aerosol_combination
+        db = db.drop_vars('aerosol_combination').reset_coords(keep).expand_dims('time').set_coords(keep)
+        db['aerosol_combination'] = mixture.drop_vars([v for v in mixture.coords if v not in ('time', 'model')]) \
+            if 'time' in mixture.dims else mixture.reset_coords(drop=True).expand_dims('time')
+    db = db.squeeze([d for d in db.dims if d != 'time' and db.sizes[d] == 1]).reset_coords(drop=False)
+    db = db.drop_vars([v for v in ('vza', 'azi') if v in db and not db[v].dims]).set_coords('sza')
     for v in ['chl', 'rmsd', 'spm_norm']:
         if v in hyp:
             db[v + '_invrrs'] = hyp[v]
@@ -156,7 +171,8 @@ def to_10nm(db):
     for name in out.data_vars:
         if name in db:
             out[name].attrs = db[name].attrs
-    out.attrs = db.attrs
+    out.attrs = dict(db.attrs, band_average='mean of each variable weighted by the spectral response (the '
+                     'reflectances are not weighted by the solar irradiance E0)')
     assert out.sizes['wl'] == CENTRAL_WL.size, out.sizes
     return out
 
@@ -188,10 +204,79 @@ def glint_filtered(day, filter_flags=FILTER_FLAGS, uncertain=False):
     return sub
 
 
+def expected_settings(glint_stats, reconstruction):
+    '''
+    Settings of the simulations made now, compared with the attributes of the cached months and of the existing daily
+    files (:py:func:`check_settings`): versions of the packages, look-up table, options of the configuration, glint
+    statistics and settings of the reconstruction.
+    '''
+    lut = ensure_toa_lut() or toa_lut_path()
+    lut = lut if os.path.exists(lut) else LUT_FILE_BACKUP
+    tables = {'effective_air_mass': GAS_COUPLING_FILE, 'path_length': GAS_COUPLING_PPLD_FILE}
+    out = {'radcalnet_oc_version': __version__,
+           'gasabs_version': gasabs.__version__,
+           'o2_model': O2_MODEL,
+           'gas_coupling': GAS_COUPLING,
+           'gas_coupling_table': os.path.basename(str(tables[GAS_COUPLING])) if GAS_COUPLING in tables else 'none',
+           'rrs_extension': RRS_EXTENSION,
+           'rayleigh_pressure': int(RAYLEIGH_PRESSURE),
+           'default_wind': float(WIND),
+           'toa_lut': os.path.basename(str(lut)),
+           'glint_statistics': glint_stats}
+    if hasattr(reconstruction, 'provenance'):
+        settings = reconstruction.provenance()
+        # (the fluorescence is known only once a model is built)
+        out.update({k: v for k, v in settings.items() if k != 'invrrs_fluorescence'})
+    return out
+
+
+def check_settings(ds, expected, path):
+    '''
+    Check that an existing file was made with the settings ``expected`` (:py:func:`expected_settings`). The settings
+    absent from the file are not checked; a different git commit of the same version is only logged.
+
+    :raises ValueError: different settings: files of several settings must not be mixed in a release folder
+    '''
+    found = dict(ds.attrs)
+    if 'Rglint' in ds and 'glint_statistics' in ds.Rglint.attrs:
+        found['glint_statistics'] = ast.literal_eval(ds.Rglint.attrs['glint_statistics']).get('stats')
+    different = []
+    for key, value in expected.items():
+        if key not in found or (key == 'invrrs_ni_shape' and value == 'invRrs default'):
+            continue
+        old, new = found[key], value
+        if key.endswith('_version'):
+            if str(old) != str(new) and key == 'invrrs_version':
+                logger.debug(f'{path}: {key} {old}, now {new}')
+            old, new = str(old).split('+')[0], str(new).split('+')[0]
+        if old != new:
+            different.append(f'{key}: {old} (now {new})')
+    if different:
+        raise ValueError(f'{path} was made with other settings: {"; ".join(different)}. Use another output folder '
+                         f'(and cache), or overwrite=True (--overwrite) to compute everything again')
+
+
+def _write(ds, path):
+    '''Write a NetCDF file through a temporary file (no truncated file after an interruption).'''
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    ds.to_netcdf(path + '.tmp')
+    os.replace(path + '.tmp', path)
+
+
+def _up_to_date(path, ds):
+    '''True if the file exists with the same times and the same glint filter.'''
+    if not os.path.exists(path):
+        return False
+    with xr.open_dataset(path) as old:
+        return (np.array_equal(old.time.values, ds.time.values)
+                and old.attrs.get('glint_filter') == ds.attrs.get('glint_filter'))
+
+
 def write_daily(db10, odir, name, level, filter_flags=FILTER_FLAGS, filter_uncertain=False, overwrite=False):
     '''
-    Write the daily files of 10 nm products and their glint-filtered copy (days without any time left after the
-    filter are not written in the copy; existing files are kept unless ``overwrite``).
+    Write the daily files of 10 nm products and their glint-filtered copy. The existing files are kept when they have the
+    same times and the same filter, and written again otherwise or with ``overwrite``; a day without any time left after
+    the filter has no file in the copy (a file of a former filter is removed).
 
     :param db10: products of one or several days (output of :py:func:`~radcalnet_oc.products.to_10nm`)
     :param odir: release folder (sub-folders ``daily`` and ``daily_glint_filtered``)
@@ -208,14 +293,40 @@ def write_daily(db10, odir, name, level, filter_flags=FILTER_FLAGS, filter_uncer
             if sub is None:
                 sub = glint_filtered(ds_day, filter_flags, filter_uncertain)
                 n_kept += sub.sizes['time']
-                if sub.sizes['time'] == 0:
-                    continue
             f = daily_file(folder, name, level, day)
-            if os.path.exists(f) and not overwrite:
+            if sub.sizes['time'] == 0:
+                if os.path.exists(f):
+                    logger.info(f'{f}: no time left after the glint filter, removed')
+                    os.remove(f)
                 continue
-            os.makedirs(os.path.dirname(f), exist_ok=True)
-            sub.to_netcdf(f)
+            if overwrite or not _up_to_date(f, sub):
+                _write(sub, f)
     return n_days, n_times, n_kept
+
+
+def _tried(db):
+    '''Times already given to the simulation for a cached month, valid or not.'''
+    if db is None:
+        return np.array([], dtype='datetime64[ns]')
+    if TRIED in db.attrs:
+        return np.atleast_1d(db.attrs[TRIED]).astype('datetime64[ms]').astype('datetime64[ns]')
+    return db.time.values
+
+
+def _not_simulated(records, old, path):
+    '''Measurements of ``records`` not given yet to the simulation of the cached month ``old`` (None: all).'''
+    if old is None:
+        return records
+    if TRIED in old.attrs:
+        done = np.isin(records.time.values.astype('datetime64[ms]'), _tried(old).astype('datetime64[ms]'))
+    else:
+        # cache made before radcalnet_oc 1.5, without the list: complete between its first and last days
+        day = records.time.dt.floor('D').values
+        first, last = old.time.dt.floor('D').values[[0, -1]]
+        done = (day >= first) & (day <= last)
+    if not done.all():
+        logger.info(f'{path}: {int((~done).sum())} measurement(s) not simulated yet')
+    return records.isel(time=np.flatnonzero(~done))
 
 
 def make_products(site, level='lev20', name=None, start=START, end=None, odir='radcalnet_oc_products',
@@ -225,8 +336,10 @@ def make_products(site, level='lev20', name=None, start=START, end=None, odir='r
     RadCalNet-OC daily products of an AERONET-OC site (batch processing, see the module documentation).
 
     The months are processed one after the other; the full-spectral simulation of each month is cached in
-    ``cache`` and read again on the next runs (restart after an interruption, or new filter settings). The
-    months whose simulation fails are logged and skipped.
+    ``cache`` and read again on the next runs (restart after an interruption, new filter settings, or longer period:
+    only the measurements not simulated yet are added). The cache and the daily files must have been made with the same
+    settings (versions, look-up table, options), otherwise an error is raised. The months whose simulation fails are
+    logged and skipped.
 
     :param site: AERONET-OC site name of the database (e.g. ``'AAOT'``)
     :param level: ``'lev15'`` or ``'lev20'``
@@ -243,6 +356,7 @@ def make_products(site, level='lev20', name=None, start=START, end=None, odir='r
     :param reconstruction: :py:class:`~radcalnet_oc.reconstruction.Reconstruction` (default settings if None)
     :return: dict with the numbers of ``months``, ``days``, ``times``, ``kept`` (times of the filtered copy) and
         the list of the ``failed`` months
+    :raises ValueError: existing files made with other settings (without ``overwrite``)
     '''
     from .reconstruction import Reconstruction
     name = name or site
@@ -258,20 +372,31 @@ def make_products(site, level='lev20', name=None, start=START, end=None, odir='r
     t_all = _time.time()
     n_months = n_days = n_kept = n_times = 0
     failed = []
+    settings = expected_settings(glint_stats, reconstruction)
     for key, records in inputs.groupby(inputs.time.dt.strftime('%Y-%m')):
         year, month = (int(x) for x in key.split('-'))
         mfile = monthly_file(cache, name, level, year, month)
-        if os.path.exists(mfile) and not overwrite:
-            with xr.open_dataset(mfile) as f:
-                db = f.load()
-        else:
+        old = None
+        if not overwrite:
+            if os.path.exists(mfile):
+                with xr.open_dataset(mfile) as f:
+                    old = f.load()
+                check_settings(old, settings, mfile)
+            for day in np.unique(records.time.dt.floor('D').values):
+                f = daily_file(opj(odir, 'daily'), name, level, pd.Timestamp(day))
+                if os.path.exists(f):
+                    with xr.open_dataset(f) as ds:
+                        check_settings(ds, settings, f)
+        todo = _not_simulated(records, old, mfile)
+        db = old
+        if todo.sizes['time']:
             t0 = _time.time()
             try:
                 # chunks of at most max_times measurements (memory: full spectral grid per time)
-                n = records.sizes['time']
-                parts = [simulate_month(records.isel(time=slice(i, i + max_times)), reconstruction, glint_stats)
+                n = todo.sizes['time']
+                parts = [simulate_month(todo.isel(time=slice(i, i + max_times)), reconstruction, glint_stats)
                          for i in range(0, n, max_times)]
-                parts = [x for x in parts if x is not None]
+                parts = [x for x in [old, *parts] if x is not None]
                 db = xr.concat(parts, 'time', data_vars='minimal', coords='minimal', compat='override',
                                combine_attrs='override') if parts else None
             except Exception:
@@ -279,13 +404,20 @@ def make_products(site, level='lev20', name=None, start=START, end=None, odir='r
                 failed.append(key)
                 continue
             if db is None:
-                logger.info(f'{year}-{month:02}: fewer than 2 valid measurements')
+                logger.info(f'{year}-{month:02}: no valid measurement')
                 continue
-            db.attrs.update(site=name, aeronet_oc_site=site, aeronet_oc_level=level, geometry='nadir view')
-            os.makedirs(os.path.dirname(mfile), exist_ok=True)
-            db.to_netcdf(mfile + '.tmp')
-            os.replace(mfile + '.tmp', mfile)
-            logger.info(f'{year}-{month:02}: {db.sizes["time"]} times ({_time.time() - t0:.0f} s)')
+            tried = np.union1d(todo.time.values, _tried(old))
+            db = db.sortby('time').assign_attrs(site=name, aeronet_oc_site=site, aeronet_oc_level=level,
+                                                geometry='nadir view')
+            db.attrs[TRIED] = tried.astype('datetime64[ms]').astype(np.int64)
+            _write(db, mfile)
+            logger.info(f'{year}-{month:02}: {db.sizes["time"]} times, {n} measurement(s) simulated '
+                        f'({_time.time() - t0:.0f} s)')
+        # days asked for (the cache can hold other days of the month)
+        db = db.isel(time=np.isin(db.time.dt.floor('D').values, records.time.dt.floor('D').values))
+        db.attrs = {k: v for k, v in db.attrs.items() if k != TRIED}
+        if db.sizes['time'] == 0:
+            continue
         n_months += 1
         d, t, k = write_daily(to_10nm(db), odir, name, level, filter_flags, filter_uncertain, overwrite)
         n_days += d
@@ -334,7 +466,7 @@ def main(argv=None, odir=None, cache=None, description=None, prog=None):
     :param argv: arguments (default: ``sys.argv[1:]``)
     :param odir: default of ``--odir`` (required if None)
     :param cache: default of ``--cache`` (``<odir>/monthly`` if None)
-    :return: exit status (0)
+    :return: exit status (0, or 1 if a month failed)
     '''
     args = parser(odir, cache, description, prog).parse_args(argv)
     from .log import set_logging
@@ -348,6 +480,7 @@ def main(argv=None, odir=None, cache=None, description=None, prog=None):
                             max_times=args.max_times, overwrite=args.overwrite)
     if summary['failed']:
         logger.warning(f'failed months (rerun to retry them): {", ".join(summary["failed"])}')
+        return 1
     return 0
 
 

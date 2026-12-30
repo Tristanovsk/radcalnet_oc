@@ -123,3 +123,20 @@ def test_aerosol_retrieval():
     for model in ['ARCT_rh70', 'COAV_rh70', 'URBA_rh70']:
         assert (comb.sel(model=model) == 0).all()
     assert (aerosol.model_db.cost < 1e-5).all()
+
+
+def test_aerosol_retrieval_missing_values(caplog):
+    """Missing bands at the edges are left out of the fit; missing spectra are logged."""
+    naot_lut = synthetic_naot_lut()
+    wl = np.array([412., 443., 490., 560., 667., 865., 1020.])
+    naot = naot_lut.sel(model='MACL_rh70', drop=True).interp(wl=wl).rename(wl='wl_aeronet')
+    naot = naot.expand_dims(time=[0, 1, 2]).copy()
+    naot[0, -1] = np.nan
+    naot[2, :] = np.nan
+    aerosol = Aerosol(naot, naot_lut)
+    with caplog.at_level('WARNING'):
+        aerosol.process()
+    np.testing.assert_allclose(aerosol.model_db.aerosol_combination.sel(model='MACL_rh70'), 1, atol=0.02)
+    assert '1 of 3 AOT spectra missing' in caplog.text
+    with pytest.raises(ValueError, match='fewer than 3 valid AOT bands'):
+        Aerosol(naot * np.nan, naot_lut).process()
