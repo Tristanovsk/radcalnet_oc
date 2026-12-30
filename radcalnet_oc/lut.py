@@ -356,7 +356,7 @@ class LUT:
             :math:`t^{\uparrow} = (T^{\uparrow})^{\gamma}`
         :param aerosol_combination: proportion of each aerosol model of ``config.yml``
             (``settings: aerosol_models``), list, array or :py:class:`xarray.DataArray`; they must sum to 1
-            (:py:func:`check_aerosol_combination`)
+            (:py:func:`~radcalnet_oc.lut.check_aerosol_combination`)
 
         Sets the attributes:
 

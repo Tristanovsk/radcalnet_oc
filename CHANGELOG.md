@@ -34,7 +34,8 @@ other wavelengths are unchanged. **The direct glint changes in the O2 bands**, a
   simulated with it**: `Rtoa` was equal to `Ratm`, without a message (one AOT missing out of 3, clear-water template:
   -20 % at 443 nm for the others). The spectra are now interpolated independently (`lut.interp_wl`): the measurement
   concerned is NaN, the others are unchanged. `Ed` of a measurement without AOT is NaN (was taken from its neighbours), and
-  a spectrum without any valid `Rrs` gives a NaN `Rtoa` (was `Ratm`).
+  a spectrum without any valid `Rrs` gives a NaN `Rtoa` (was `Ratm`). The missing AOT are masked explicitly: with scipy 1.17,
+  the interpolation in time and AOT gave them the value of a node of the table.
 - AOT between 0.8 and the maximum of the look-up table (1.5) is simulated. `Process.check_inputs` logs the number of
   measurements without AOT or `Rrs`, or out of the range of the look-up tables. Azimuths out of 0-360 deg are folded.
 - `aerosol_combination`: an error is raised for proportions that are negative, missing or do not sum to 1; tuples are

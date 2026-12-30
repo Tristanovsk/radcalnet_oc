@@ -207,7 +207,7 @@ def glint_filtered(day, filter_flags=FILTER_FLAGS, uncertain=False):
 def expected_settings(glint_stats, reconstruction):
     '''
     Settings of the simulations made now, compared with the attributes of the cached months and of the existing daily
-    files (:py:func:`check_settings`): versions of the packages, look-up table, options of the configuration, glint
+    files (:py:func:`~radcalnet_oc.products.check_settings`): versions of the packages, look-up table, options of the configuration, glint
     statistics and settings of the reconstruction.
     '''
     lut = ensure_toa_lut() or toa_lut_path()
@@ -232,7 +232,7 @@ def expected_settings(glint_stats, reconstruction):
 
 def check_settings(ds, expected, path):
     '''
-    Check that an existing file was made with the settings ``expected`` (:py:func:`expected_settings`). The settings
+    Check that an existing file was made with the settings ``expected`` (:py:func:`~radcalnet_oc.products.expected_settings`). The settings
     absent from the file are not checked; a different git commit of the same version is only logged.
 
     :raises ValueError: different settings: files of several settings must not be mixed in a release folder

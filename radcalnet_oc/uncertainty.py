@@ -41,7 +41,7 @@ INPUT_UNC = {'aot550': ('abs', 0.01),
 #: table of the model gap (glint level x sun zenith class x band), made from the Sentinel-2 matchups by
 #: ``scripts/s2_toa_matchup/residual_budget.py --glint-min 0 --model-table``
 MODEL_UNC_FILE = files('radcalnet_oc.data.auxdata') / 'model_uncertainty_s2.csv'
-#: bounds of the perturbed inputs (wind: range of the look-up tables)
+#: bounds of the perturbed inputs, the range of the look-up tables for the wind
 BOUNDS = {'aot550': (0., None), 'tcwv': (0., None), 'tco3': (0., None), 'wind': (0.5, 16.), 'Rrs': (0., None)}
 
 
@@ -126,7 +126,7 @@ def uncertainty_budget(process, inputs=None, glint=True, Rrs_name=None, model=Tr
 
     For each input of ``inputs``, the simulation is run again with the input shifted by plus and minus its
     standard uncertainty (other inputs and aerosol mixture unchanged) and ``u_<input> = |Rtoa(+) - Rtoa(-)| / 2``
-    (a perturbation limited by a bound of the input, :data:`BOUNDS`, e.g. for a very small AOT, is scaled to the full
+    (a perturbation limited by a bound of the input, :data:`~radcalnet_oc.uncertainty.BOUNDS`, e.g. for a very small AOT, is scaled to the full
     standard uncertainty).
     With ``glint`` and if :py:meth:`~radcalnet_oc.process.Process.compute_sunglint` was run, ``u_glint`` is
     ``Rglint_unc`` (half range of the plausible slope statistics, treated as a standard uncertainty: on the

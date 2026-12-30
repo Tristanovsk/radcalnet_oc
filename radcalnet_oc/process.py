@@ -297,6 +297,17 @@ class Process():
 
         return Tg_dir * Tdir
 
+    def _at_aot550(self, da):
+        '''
+        Quantity of the prepared look-up tables (dimension ``aot_ref``) at the aerosol optical thickness of each
+        measurement, NaN for a missing AOT or solar zenith angle. (Masked explicitly: the interpolation of scipy 1.17
+        along time and AOT returns the value of a node of the table for a missing AOT, instead of NaN.)
+        '''
+        valid = (self.aot550.notnull() & self.sza.notnull()).reset_coords(drop=True)
+        if bool(valid.all()):
+            return da.interp(aot_ref=self.aot550)
+        return da.interp(aot_ref=self.aot550.fillna(0.)).where(valid).assign_coords(aot_ref=self.aot550)
+
     def get_irradiance_transmittance(self):
         r'''
         Interpolate the total (direct + diffuse) irradiance transmittance :math:`T^{\downarrow}` at the
@@ -304,7 +315,7 @@ class Process():
 
         Requires the LUT to be prepared (:py:meth:`lut_preparation`). Sets the attribute ``Tra_d``.
         '''
-        self.Tra_d = interp_wl(self.lut.trans_Ed.interp(aot_ref=self.aot550), self.full_wl)
+        self.Tra_d = interp_wl(self._at_aot550(self.lut.trans_Ed), self.full_wl)
 
     def get_radiance_transmittance(self):
         r'''
@@ -314,7 +325,7 @@ class Process():
         Requires the LUT to be prepared (:py:meth:`lut_preparation`). Sets the attribute ``tra_u``.
         '''
 
-        tra_u = self.lut.trans_Lu.interp(aot_ref=self.aot550)  # .interp(vza=self.vza)
+        tra_u = self._at_aot550(self.lut.trans_Lu)
         self.tra_u = interp_wl(tra_u, self.full_wl)
 
     def get_downwelling_irradiance(self,
@@ -426,7 +437,7 @@ class Process():
         # squeeze the single geometries but keep the time dimension, also for a single measurement
         Rdiff = self.lut.Rdiff_lut
         Rdiff = Rdiff.squeeze([d for d in Rdiff.dims if d != 'time' and Rdiff.sizes[d] == 1])
-        Ratm = interp_wl_loglog(Rdiff.interp(aot_ref=self.aot550), self.full_wl)
+        Ratm = interp_wl_loglog(self._at_aot550(Rdiff), self.full_wl)
         if self.rayleigh_pressure:
             dRray, fd, fu = self.rayleigh_pressure_correction()
             Ratm = Ratm + dRray
@@ -526,7 +537,7 @@ class Process():
         full_wl = self.full_wl
         tau_r = self.lut.rot.interp(wl=full_wl, kwargs={'fill_value': 'extrapolate'}) * \
             self.input_db['pressure'] / 1013.25
-        tau_a = interp_wl(self.lut.aot_lut.interp(aot_ref=self.aot550), full_wl)
+        tau_a = interp_wl(self._at_aot550(self.lut.aot_lut), full_wl)
         return tau_r, tau_a
 
     def boa_irradiance(self):
